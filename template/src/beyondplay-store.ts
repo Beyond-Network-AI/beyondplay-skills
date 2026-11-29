@@ -17,11 +17,14 @@
 // What the game does: shows what an item looks like, calls buy(id), and draws
 // the item for a player who owns it. A game never sees a balance.
 //
-// Rules you keep: an item changes how a run looks and sounds, never how it
-// plays (no lives, speed, levels, modes or boards from an item), so read owns()
-// in src/App.tsx and never in src/game.ts. No prices in money, no payment
-// screens, no loot boxes or mystery items, no item that expires, no countdown
-// on a purchase. A game's own currency (gems, coins) is earned by playing and
+// Rules you keep: an item may change how a solo run plays (a power-up, a
+// stronger weapon, an extra life, a score boost), as in Roblox games; in a match
+// (getMatch() answers one: a duel, a live room, a contest) every player plays
+// the same whatever they bought, so read getMatch() when each run starts and
+// give an advantage only when it answers null. Every mode, level and board is
+// open to every player. No prices in money, no payment screens, no loot boxes or
+// mystery items, no item that expires, no countdown on a purchase, and never a
+// collection's traits or wearables (a COBI bull's coat or horns). A game's own currency (gems, coins) is earned by playing and
 // never sold. A rejected buy() is normal (the player closed the sheet, is
 // signed out, or this host does not sell): catch it and carry on.
 //
@@ -34,7 +37,7 @@ const BUY_WAIT_MS = 10 * 60 * 1000;
 /** The least time between two refreshes of the catalogue that the game did not ask for. */
 const REFRESH_EVERY_MS = 5000;
 
-/** One item the game offers in the platform's store. Look and sound only. */
+/** One item the game offers in the platform's store: a look, a sound, or an advantage for solo play (never in a match). */
 export interface StoreItemDecl {
   /** The game's own id for the item: lower-case letters, digits and dashes ('trail-neon'). */
   id: string;
