@@ -654,6 +654,10 @@ The rules a store is held to:
 | An item's name and picture show what the player gets, and an advantage says what it does. | `GAME_STORE_ITEM_MISLEADING` | review |
 | A game sells its own designs, never a collection's traits or wearables (a COBI bull's coat, horns, outfit, eyes or chain): those are the holders', worn as minted. | `GAME_STORE_COLLECTION_TRAIT` | review |
 
+The platform holds its side of the match rule: every duel of a game that sells items is a match the
+game sees (`getMatch()` answers, with a shared seed, even when the game declared no seed), only a
+run of that duel counts, and a duel never starts from a score made in a solo run.
+
 A game's own currency (gems, coins) is earned by playing and never sold. Nothing is sold in a
 test run: with no host, `storeItems()` answers `[]`. What a player holds is never an advantage:
 the avatar they wear and their items (section 9) change only how a run looks and sounds.
