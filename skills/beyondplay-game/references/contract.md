@@ -621,8 +621,11 @@ import { Price } from './beyondplay-hud';
 const items = await storeItems();                    // after the first frame; [] where no host answers
 if (owns('trail-neon')) renderer.setTrail('neon');   // a look: draw it
 // an advantage: solo runs only. In a match (getMatch() answers one) every player starts from the same loadout.
-const boosts = getMatch() ? [] : ['magnet', 'shield'].filter(owns);
-game.start({ seed, boosts });
+// Ask when each run starts, never once at load: in a live room the match arrives just after the page loads.
+function startRun() {
+  const boosts = getMatch() ? [] : ['magnet', 'shield'].filter(owns);
+  game.start({ seed, boosts });
+}
 
 // on a locked item, on the end card or behind a small control (never before the first run)
 <Price amount={150} label="Neon trail" onPress={() => buy('trail-neon').then(() => renderer.setTrail('neon')).catch(() => {})} />
@@ -646,7 +649,7 @@ The rules a store is held to:
 
 | Rule | Code | Tier |
 |---|---|---|
-| An item may change how a solo run plays (a power-up, a weapon, a life, a score boost), and a solo run's score counts on the game's leaderboard. In a match (`getMatch()` answers one: a duel, a live room, a contest) every player plays the same whatever they bought: start them all from the same loadout. | `GAME_STORE_CHANGES_A_DUEL` | review |
+| An item may change how a solo run plays (a power-up, a weapon, a life, a score boost), and a solo run's score counts on the game's leaderboard. In a match (`getMatch()` answers one: a duel, a live room, a contest) every player plays the same whatever they bought: start them all from the same loadout. Read `getMatch()` when each run starts, never once at load. | `GAME_STORE_CHANGES_A_DUEL` | review |
 | Every purchase goes through the platform's sheet: no price in money, no payment screen, no payment provider. | `GAME_OWN_PAYMENT` | listing |
 | The declared items keep the limits above. | `GAME_STORE_ITEMS_INVALID` | listing |
 | A player always sees exactly what they buy: no loot boxes, mystery items or paid draws, no item that expires, no countdown on a purchase. | `GAME_STORE_RANDOM` | review |

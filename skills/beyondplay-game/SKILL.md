@@ -263,8 +263,8 @@ Breaking any of these ships a broken game or a rejected one.
 - Selling is the platform's too: a game may sell items for B-Bucks through
   the platform's store (`defineStore`, `src/beyondplay-store.ts`, contract
   section 5f): looks, sounds and, as in Roblox games, advantages for solo play.
-  In a match (`getMatch()` answers one) every player plays the same whatever
-  they bought. No prices in money, no payment screens, no loot boxes, never a
+  In a match (`getMatch()` answers one; ask when each run starts, never once
+  at load) every player plays the same whatever they bought. No prices in money, no payment screens, no loot boxes, never a
   collection's traits, and the game stays fully playable without buying.
 - No wallet, token or NFT gating. Holding an asset unlocks nothing; wallet
   operations belong to the host shell. Character traits and the player's
