@@ -257,16 +257,19 @@ Breaking any of these ships a broken game or a rejected one.
   which opens the platform's sheet. Declare every capability the game requests
   in `uses` on `defineSoloGame`, and show such a control only when
   `can(name)` is true (`references/contract.md` section 9).
-- Rewards, currencies and unlocks inside a game are cosmetic and local; a
-  game's own currency (gems, coins) is earned by playing and never sold, and
-  there is no earnings or token language. Seasons, prizes and tokens are the
-  platform's.
-- Selling is the platform's too: a game may offer cosmetic items for B-Bucks
-  through the platform's store (`defineStore`, `src/beyondplay-store.ts`,
-  contract section 5f). Looks and sounds only, no prices in money, no payment
-  screens, no loot boxes, and the game stays fully playable without buying.
+- Rewards, currencies and unlocks inside a game are local; a game's own
+  currency (gems, coins) is earned by playing and never sold, and there is no
+  earnings or token language. Seasons, prizes and tokens are the platform's.
+- Selling is the platform's too: a game may sell items for B-Bucks through
+  the platform's store (`defineStore`, `src/beyondplay-store.ts`, contract
+  section 5f): looks, sounds and, as in Roblox games, advantages for solo play.
+  In a match (`getMatch()` answers one) every player plays the same whatever
+  they bought. No prices in money, no payment screens, no loot boxes, never a
+  collection's traits, and the game stays fully playable without buying.
 - No wallet, token or NFT gating. Holding an asset unlocks nothing; wallet
-  operations belong to the host shell. Character traits are cosmetic only.
+  operations belong to the host shell. Character traits and the player's
+  avatar are look only. Show the player as the look they chose; never hand out
+  the platform's other looks (contract section 5c, "Which looks a game shows").
 - The player's own items come through the platform, never a wallet: declare
   the one collection with the capability (`uses: ['share', 'player.items:cobi']`)
   and ask for it in `src/App.tsx` with
