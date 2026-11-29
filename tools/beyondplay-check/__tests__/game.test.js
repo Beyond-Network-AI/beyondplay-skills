@@ -362,11 +362,13 @@ describe('beyondplay-check game', () => {
     expect(issue(r, 'GAME_STORE_ITEMS_INVALID').message).toContain('31 items; a game offers at most 30');
   });
 
-  it('keeps the store out of the simulation, and payments and paid draws out of the game', async () => {
+  it('lets a bought advantage reach the simulation, and keeps payments and paid draws out of the game', async () => {
+    // An item may change how a solo run plays (founder, 29 November); a match plays the same for every player,
+    // which the reviewer checks (GAME_STORE_CHANGES_A_DUEL).
     append(join(dir, 'src/game.ts'), "import { owns } from './beyondplay-store';\nexport const fast = owns('boots') ? 2 : 1;");
     append(join(dir, 'src/App.tsx'), "const price = 'Only $0.99';\nconst box = 'Open a loot box';");
     const r = await checkGame(dir, { template: TEMPLATE });
-    expect(issue(r, 'GAME_STORE_IN_SIMULATION')).toMatchObject({ severity: 'error', tier: 'listing', path: 'src/game.ts' });
+    expect(r.issues.some((i) => i.path === 'src/game.ts' && /STORE/.test(i.code))).toBe(false);
     expect(issue(r, 'GAME_OWN_PAYMENT')).toMatchObject({ severity: 'error', tier: 'listing', path: 'src/App.tsx' });
     expect(issue(r, 'GAME_STORE_RANDOM')).toMatchObject({ severity: 'warning', tier: 'review', path: 'src/App.tsx' });
   });

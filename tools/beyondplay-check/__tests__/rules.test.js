@@ -60,8 +60,11 @@ describe('the store', () => {
   });
 
   it('holds a game to the store rules: the scans at listing, the judgement calls with the reviewer', () => {
-    for (const code of ['GAME_STORE_ITEMS_INVALID', 'GAME_STORE_IN_SIMULATION', 'GAME_OWN_PAYMENT']) expect(tierOf(code)).toBe('listing');
-    for (const code of ['GAME_STORE_RANDOM', 'GAME_STORE_GATES_PLAY', 'GAME_STORE_ITEM_MISLEADING']) expect(tierOf(code)).toBe('review');
+    for (const code of ['GAME_STORE_ITEMS_INVALID', 'GAME_OWN_PAYMENT']) expect(tierOf(code)).toBe('listing');
+    for (const code of ['GAME_STORE_RANDOM', 'GAME_STORE_GATES_PLAY', 'GAME_STORE_ITEM_MISLEADING', 'GAME_STORE_CHANGES_A_DUEL', 'GAME_STORE_COLLECTION_TRAIT', 'GAME_AVATAR_LOOKS_GIVEN']) expect(tierOf(code)).toBe('review');
+    expect(ruleFor('GAME_STORE_IN_SIMULATION')).toBeNull();
+    expect(ruleFor('GAME_STORE_CHANGES_A_DUEL').rule).toContain('getMatch()');
+    expect(ruleFor('GAME_AVATAR_LOOKS_GIVEN').rule).toContain('never changes how a run plays');
     expect(ruleFor('GAME_OWN_PAYMENT').instead).toContain('buy(id)');
   });
 

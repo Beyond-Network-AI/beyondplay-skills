@@ -427,6 +427,14 @@ and scenery may be built from shapes. The runner starter (section 5d) already pl
   the pink Beyonder; the platform answers only a published game.
 - The game owns the hitbox: one fixed capsule or box for every avatar, never sized from the model. Every
   avatar is about 1.75 to 2 m tall, feet at y = 0, facing +Z; moves play in place.
+- Which looks a game shows (`GAME_AVATAR_LOOKS_GIVEN`, review tier): the player as the look they chose, and a
+  holder may pick among the COBI bulls they hold (`player.items:cobi`, built as minted). The platform's other
+  looks are unlocked in the app's avatar locker, so a game never hands them out. The shop window (in the next
+  kit update: `loadLooks()` and `unlockLook()` in `src/beyondplay-avatar.ts`) lets a game show the looks a player
+  can still unlock, locked, and open the platform's own sheet for one; the game earns 10% of that sale. The
+  game's own characters (its heroes, its rivals) are its own to give.
+- The avatar is look only: whatever the player wears (a platform look, a holder's own COBI) never changes how a
+  run plays. Abilities belong to the game's own characters, open to every player, or to store items (section 5f).
 - Budget: with every character loaded, the scene stays inside the 3D budget (at most 60 draw calls and
   300k triangles; `npm run smoke:perf` measures it). A character costs 2 to 10 draw calls and about
   15,000 to 60,000 triangles (a Beyonder is the lightest, a dressed ape the heaviest): give the world
@@ -584,11 +592,13 @@ export const game = defineSoloGame({ challenge, uses: ['share', 'player.save'] }
 
 ## 5f. The store
 
-A game may offer cosmetic items for B-Bucks, the platform's currency (100 B-Bucks is about one US
-dollar). The platform sells them: it shows its own sheet with the item, the price and the
-player's balance, takes the B-Bucks when the player confirms, remembers who owns what on every
-device, and pays the creator 80% of the B-Bucks spent on their items. The game declares the items,
-shows what they look like and draws them for a player who owns them.
+A game may sell items for B-Bucks, the platform's currency (100 B-Bucks is about one US dollar): a
+skin, a trail, a sound pack and, as in Roblox games, an advantage for solo play (a power-up, a
+stronger weapon, an extra life, a score boost). The platform sells them: it shows its own sheet with
+the item, the price and the player's balance, takes the B-Bucks when the player confirms, remembers
+who owns what on every device, and pays the creator 80% of the B-Bucks spent on their items. The
+game declares the items, shows what they are and what they do, and gives them to a player who owns
+them.
 
 Declare the items in the config (at most 30, each from 50 to 2,000 B-Bucks). Declaring a store
 declares the `store` capability for you:
@@ -609,7 +619,13 @@ import { storeItems, owns, buy } from './beyondplay-store';
 import { Price } from './beyondplay-hud';
 
 const items = await storeItems();                    // after the first frame; [] where no host answers
-if (owns('trail-neon')) renderer.setTrail('neon');   // in src/App.tsx, never in src/game.ts
+if (owns('trail-neon')) renderer.setTrail('neon');   // a look: draw it
+// an advantage: solo runs only. In a match (getMatch() answers one) every player starts from the same loadout.
+// Ask when each run starts, never once at load: in a live room the match arrives just after the page loads.
+function startRun() {
+  const boosts = getMatch() ? [] : ['magnet', 'shield'].filter(owns);
+  game.start({ seed, boosts });
+}
 
 // on a locked item, on the end card or behind a small control (never before the first run)
 <Price amount={150} label="Neon trail" onPress={() => buy('trail-neon').then(() => renderer.setTrail('neon')).catch(() => {})} />
@@ -633,15 +649,21 @@ The rules a store is held to:
 
 | Rule | Code | Tier |
 |---|---|---|
-| Items change how a run looks and sounds, never how it plays. `owns()` is read in `src/App.tsx`; the store helper never appears in `src/game.ts`. | `GAME_STORE_IN_SIMULATION` | listing |
+| An item may change how a solo run plays (a power-up, a weapon, a life, a score boost), and a solo run's score counts on the game's leaderboard. In a match (`getMatch()` answers one: a duel, a live room, a contest) every player plays the same whatever they bought: start them all from the same loadout. Read `getMatch()` when each run starts, never once at load. | `GAME_STORE_CHANGES_A_DUEL` | review |
 | Every purchase goes through the platform's sheet: no price in money, no payment screen, no payment provider. | `GAME_OWN_PAYMENT` | listing |
 | The declared items keep the limits above. | `GAME_STORE_ITEMS_INVALID` | listing |
 | A player always sees exactly what they buy: no loot boxes, mystery items or paid draws, no item that expires, no countdown on a purchase. | `GAME_STORE_RANDOM` | review |
-| The game is fully playable without buying: no item unlocks a mode, a level, a board, a life or an advantage. | `GAME_STORE_GATES_PLAY` | review |
-| An item's name and picture show what the player gets. | `GAME_STORE_ITEM_MISLEADING` | review |
+| The game is fully playable without buying: every mode, level and board is open to every player. An item adds to the game; it never walls part of it off. | `GAME_STORE_GATES_PLAY` | review |
+| An item's name and picture show what the player gets, and an advantage says what it does. | `GAME_STORE_ITEM_MISLEADING` | review |
+| A game sells its own designs, never a collection's traits or wearables (a COBI bull's coat, horns, outfit, eyes or chain): those are the holders', worn as minted. | `GAME_STORE_COLLECTION_TRAIT` | review |
+
+The platform holds its side of the match rule: every duel of a game that sells items is a match the
+game sees (`getMatch()` answers, with a shared seed, even when the game declared no seed), only a
+run of that duel counts, and a duel never starts from a score made in a solo run.
 
 A game's own currency (gems, coins) is earned by playing and never sold. Nothing is sold in a
-test run: with no host, `storeItems()` answers `[]`.
+test run: with no host, `storeItems()` answers `[]`. What a player holds is never an advantage:
+the avatar they wear and their items (section 9) change only how a run looks and sounds.
 
 ## 6. The test hook
 
@@ -835,7 +857,8 @@ const items = await request('player.items', { collection: 'cobi' }).catch(() => 
 
 Three rules on top of the three above:
 
-1. Items change how a run looks and sounds, never how it plays. A trait may
+1. Items a player holds change how a run looks and sounds, never how it plays
+   (what they buy in the store is section 5f). A trait may
    pick the model, a trail, a sound, a greeting, the name on the end card; no
    stats, lives, loadouts, unlocks, starts or multipliers from an item or a
    trait, and nothing the simulation reads (`GAME_ITEM_GATING`, review tier;

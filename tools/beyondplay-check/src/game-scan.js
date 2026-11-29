@@ -47,7 +47,7 @@ const LEADERBOARD = /\.leaderboard\s*\(/;
 /** The simulation file the contract names; items never reach it (GAME_ITEM_IN_SIMULATION). */
 const SIMULATION_FILE = 'src/game.ts';
 const ITEM_IN_SIMULATION = /player\.items|PlayerItem/;
-/** The store helper: what a player bought is look and sound, so it never reaches the simulation (GAME_STORE_IN_SIMULATION). */
+/** The store helper: a game that imports it sells items (GAME_STORE_RANDOM is looked for only then). */
 const STORE_HELPER = /beyondplay-store\b/;
 /** A purchase of the game's own: a payment provider, a payment form or a price in money (GAME_OWN_PAYMENT). */
 const OWN_PAYMENT = [
@@ -101,13 +101,6 @@ export function scanSource(gameDir, files, templateOwned, report) {
     }
   }
 
-  // What a player bought is look and sound too: the store helper never reaches the simulation.
-  if (simulation) {
-    const at = simulation.text.split('\n').findIndex((line) => STORE_HELPER.test(line) && !COMMENT_LINE.test(line));
-    if (at >= 0) {
-      report.error('GAME_STORE_IN_SIMULATION', simulation.rel, `The store helper appears in ${SIMULATION_FILE}; the simulation never sees what a player bought, so boards and duels stay fair.`, 'Read owns() in src/App.tsx and pass only the look (a skin, a trail, a sound) to the renderer.', { line: at + 1, docs: DOCS.store });
-    }
-  }
   const usesStore = sources.some((s) => s.rel !== 'src/beyondplay.config.ts' && STORE_HELPER.test(s.text)) || /\bdefineStore\s*\(/.test(all);
 
   for (const s of sources) {
