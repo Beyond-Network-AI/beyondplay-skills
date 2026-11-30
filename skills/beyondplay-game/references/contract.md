@@ -592,6 +592,10 @@ export const game = defineSoloGame({ challenge, uses: ['share', 'player.save'] }
 - For a signed-in player the platform keeps the save, so it is there on their next phone, in the
   app and on the web. A copy is always kept on the device, which is all a signed-out player has;
   on load the newer of the two wins.
+- Never more progress replaced with less: the platform is written only once its save has been read
+  in that page. Where it could not be read (signed out, offline, no answer) and the device held
+  nothing, the game starts from the fallback, and what it saves then stays on the device: it never
+  replaces a save the platform has, and becomes the save only where the platform has none.
 - One JSON value of at most 16 KB. A field added later gets its default from the fallback you pass.
 - Never hold play for it: load after the first frame, and treat no answer as "nothing saved".
 - A save holds no personal data, and nobody but its player ever reads it.
