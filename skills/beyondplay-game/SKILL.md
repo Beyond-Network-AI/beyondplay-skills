@@ -70,7 +70,9 @@ library lacks may be (contract section 5c). The runner starter already plays
 the player's avatar. Other players are their own avatars too: everyone in a
 live room with `loadRoomAvatars({ crowd: true })` (each other player in one
 draw call), a duel's opponent with `loadOpponentAvatar()`; bots are drawn the
-game's own way.
+game's own way. Never hand out the platform's other looks: a game may show
+them through the shop window (`loadLooks()`, `unlockLook()`: the platform's
+own sheet sells a locked look and the game's creator earns 25% of the sale).
 
 ## Steps
 

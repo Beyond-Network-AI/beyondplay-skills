@@ -36,15 +36,16 @@
 //                    out too with the platform's pick; declare the kit: uses: ['player.avatar:ape']
 //
 // Phase 4:
-//   store            the game's own items for B-Bucks (cosmetics only): what is on sale, what this
+//   store            the game's own items for B-Bucks (looks, sounds, advantages for solo play): what is on sale, what this
 //                    player owns, and the platform's purchase sheet. Use src/beyondplay-store.ts
 //                    (storeItems, owns, buy); declare the items with its defineStore in the
 //                    config, which declares the store for you.
 //
-// The one rule for items: they change how a run looks and sounds, never how it
-// plays. A trait may pick the model, a trail, a sound, a greeting, the name on
-// the end card; nothing the simulation reads comes from an item or a trait.
-// Read items in src/App.tsx, never in src/game.ts.
+// The one rule for what a player holds (player.items, player.avatar): it changes
+// how a run looks and sounds, never how it plays. A trait may pick the model, a
+// trail, a sound, a greeting, the name on the end card; nothing the simulation
+// reads comes from a held item, a trait or the avatar. Store items are the game's
+// own: one may change a solo run, never a match (src/beyondplay-store.ts).
 
 export type CapabilityName = 'capabilities' | 'host' | 'player.profile' | 'share' | 'player.items' | 'player.stats' | 'player.friends' | 'player.save' | 'player.avatar' | 'store';
 
@@ -158,7 +159,7 @@ export type PlayerSaveParams = { op: 'get' } | { op: 'set'; data: unknown };
 /** The answer to a write. */
 export type PlayerSaveWrite = { ok: true; updatedAt: string } | { ok: false; reason: 'too_large' | 'invalid' | 'unavailable'; limit?: number };
 
-/** One item of the game's store, as the platform answers it. Look and sound only. */
+/** One item of the game's store, as the platform answers it: a look, a sound, or an advantage for solo play. */
 export interface StoreItem {
   /** The id the game gave the item in defineStore. */
   id: string;
@@ -319,7 +320,7 @@ export function onAvatarChange(cb: (avatar: PlayerAvatar | null, params: PlayerA
   const api = bridge();
   if (!api || typeof api.onAvatarChange !== 'function') return () => {};
   return api.onAvatarChange((avatar: PlayerAvatar | null, params: Record<string, unknown> | undefined) => {
-    if (params && (params.room !== undefined || params.challenge !== undefined)) return;
+    if (params && (params.room !== undefined || params.challenge !== undefined || params.looks !== undefined || params.unlock !== undefined)) return;
     cb(avatar, params as unknown as PlayerAvatarParams);
   }) as () => void;
 }
@@ -361,6 +362,56 @@ export async function roomAvatars(roomId: string, kit?: string, format?: number)
 export async function opponentAvatar(challengeId: string, kit?: string, format?: number): Promise<PlayerAvatar | null> {
   const result = (await askOthers({ challenge: challengeId }, kit, format)) as { opponent?: unknown } | null;
   return result && isAnswer(result.opponent) ? result.opponent : null;
+}
+
+/** A look in the game's shop window (lookCards): one of the platform's looks in a kit the game declared, that the player
+ *  may wear (`owned`) or may still unlock (`locked`, with its `price`). Never a balance, a token or an id. */
+export interface LookCard {
+  kit: string;
+  preset: string;
+  /** What the look is called ("Beyond Apes, look 14"): looks have no names of their own. */
+  name: string;
+  /** Its head and shoulders, square, on the platform's host. */
+  picture: string;
+  /** The look as player.avatar answers it: src/beyondplay-avatar.ts loadAvatar(card.avatar) builds it. `source` is 'own'
+   *  on a look the player may wear and 'default' on a locked one. */
+  avatar: PlayerAvatar;
+  /** A locked look's price in B-Bucks; absent on an owned one. */
+  price?: number;
+}
+
+/** The shop window: the looks the player may wear, and those they may still unlock (none where the platform does not
+ *  sell looks to them). */
+export interface ShopWindow {
+  owned: LookCard[];
+  locked: LookCard[];
+}
+
+/** The answer to an unlock that ended with the player owning the look. */
+export interface LookUnlockResult {
+  outcome: 'unlocked' | 'owned';
+}
+
+const isCard = (v: unknown): v is LookCard =>
+  !!v && typeof v === 'object' && typeof (v as LookCard).kit === 'string' && typeof (v as LookCard).preset === 'string' &&
+  typeof (v as LookCard).name === 'string' && typeof (v as LookCard).picture === 'string' && isAnswer((v as LookCard).avatar);
+
+/** The shop window over the kits the game declared (`kit`: one of them), in the avatar catalogue `format` the game reads.
+ *  Signed in only: null signed out or from a host that predates it. Rejects like request() (denied for a kit the game
+ *  did not declare). */
+export async function lookCards(kit?: string, format?: number): Promise<ShopWindow | null> {
+  const params = { looks: true, ...(kit ? { kit } : {}), ...(format ? { format } : {}) };
+  const result = (await request('player.avatar', params as unknown as PlayerAvatarParams)) as unknown as { owned?: unknown; locked?: unknown } | null;
+  if (!result || !Array.isArray(result.owned) || !Array.isArray(result.locked)) return null;
+  return { owned: result.owned.filter(isCard), locked: result.locked.filter(isCard) };
+}
+
+/** Asks the platform once to unlock a look of the shop window in its own sheet. With `wait` the host answers
+ *  { outcome: 'pending' } while the sheet is still open and the caller asks again; src/beyondplay-avatar.ts unlockLook
+ *  does this, so unlock through it. */
+export function askLookUnlock(look: { kit: string; preset: string }, wait = true): Promise<LookUnlockResult | { outcome: 'pending' }> {
+  const params = { unlock: { kit: look.kit, preset: look.preset }, ...(wait ? { wait: true } : {}) };
+  return request('player.avatar', params as unknown as PlayerAvatarParams) as unknown as Promise<LookUnlockResult | { outcome: 'pending' }>;
 }
 
 /** True when the error is a CapabilityError with the given code. */

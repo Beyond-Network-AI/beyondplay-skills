@@ -429,10 +429,21 @@ and scenery may be built from shapes. The runner starter (section 5d) already pl
   avatar is about 1.75 to 2 m tall, feet at y = 0, facing +Z; moves play in place.
 - Which looks a game shows (`GAME_AVATAR_LOOKS_GIVEN`, review tier): the player as the look they chose, and a
   holder may pick among the COBI bulls they hold (`player.items:cobi`, built as minted). The platform's other
-  looks are unlocked in the app's avatar locker, so a game never hands them out. The shop window (in the next
-  kit update: `loadLooks()` and `unlockLook()` in `src/beyondplay-avatar.ts`) lets a game show the looks a player
-  can still unlock, locked, and open the platform's own sheet for one; the game earns 10% of that sale. The
+  looks are unlocked in the app's avatar locker or in a game's shop window, so a game never hands them out. The
   game's own characters (its heroes, its rivals) are its own to give.
+- The shop window (`src/beyondplay-avatar.ts`): `const looks = await loadLooks()` is the platform's looks in the
+  kits the game declared, `owned` (the player may wear them) and `locked` (they may still unlock them; each with
+  its `price` in B-Bucks), every card with its `name`, its `picture` and its `avatar` (`loadAvatar(card.avatar)`
+  builds it). Null signed out and outside a published game: show nothing then. Let the player play as an owned
+  look in your game (keep their choice with `player.save` if you like); show a locked one only on a stand or in a
+  picture, never played in. On a press on a locked look, `await unlockLook(card)`: the platform opens its own
+  sheet over the game and sells it there (the game's creator earns 25% of the sale), and it resolves with
+  `outcome: 'unlocked'` (or `'owned'`) once the look is theirs; it rejects with code `'cancelled'` when they close
+  the sheet (signed out, it asks them to sign in first) and `'unavailable'` where the look is not sold: until a
+  reviewer approves the game (the locked looks are listed, so you can build and test it), and in a live room.
+  Catch both and carry on. The sheet offers "Wear it now":
+  then `onPlayerAvatarChange` brings the new look. Call `loadLooks()` again afterwards for the cards. Never open
+  it by itself, at a game over or in the middle of a run.
 - The avatar is look only: whatever the player wears (a platform look, a holder's own COBI) never changes how a
   run plays. Abilities belong to the game's own characters, open to every player, or to store items (section 5f).
 - Budget: with every character loaded, the scene stays inside the 3D budget (at most 60 draw calls and

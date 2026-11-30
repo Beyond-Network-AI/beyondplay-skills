@@ -35,6 +35,16 @@
 // playing the bull's moves; `character.meta.collection` names it. A game built before the avatar kit, or one where the
 // collectible fails to build, shows the platform's bull the answer also names (`avatar.id`).
 //
+// The shop window: loadLooks() is the platform's looks in the kits the game declared, those the player may wear (`owned`)
+// and those they may still unlock (`locked`, with the price). A game may let the player play as an owned one in this
+// game (loadAvatar(card.avatar); keep the choice with player.save if you like), and may show a locked one on a stand
+// (loadAvatar(card.avatar) too, never played in). unlockLook(card) opens the platform's own sheet over the game for a
+// locked one, from a press on it: the platform sells it there, once a reviewer approved the game, and the game's creator
+// earns a share of the sale. Never hand a platform look out yourself.
+//
+//   const looks = await loadLooks();                       // null signed out or outside a published game
+//   const outcome = await unlockLook(looks.locked[0]);     // rejects with code 'cancelled' when they close the sheet
+//
 // Versions: every ask carries the avatar catalogue format this game's src/avatar-kit.ts reads (`format`,
 // AVATAR_FORMAT), and the host never names a look in a newer format, so a published game keeps drawing what it can
 // when the avatar standard changes. A look the answer marks newer anyway (`avatarKit.format`) is not built: the game
@@ -45,7 +55,12 @@ import type * as THREE from 'three';
 import { AVATAR_FORMAT, AvatarKit, type Avatar } from './avatar-kit';
 import { clipsFor, loadCharacter, openLibrary, type LibraryCharacter } from './beyondplay-characters';
 import { crowdCopyOf, type CrowdMesh } from './crowd-copy';
-import { onAvatarChange, opponentAvatar, request, roomAvatars, type PlayerAvatar, type PlayerAvatarCollectible, type PlayerAvatarLook } from './beyondplay-platform';
+import {
+  askLookUnlock, lookCards, onAvatarChange, opponentAvatar, request, roomAvatars,
+  type CapabilityError, type LookCard, type LookUnlockResult, type PlayerAvatar, type PlayerAvatarCollectible, type PlayerAvatarLook, type ShopWindow,
+} from './beyondplay-platform';
+
+export type { LookCard, LookUnlockResult, ShopWindow };
 
 /** The look every player has until they choose, and the one a game shows when no host answers. */
 export const DEFAULT_AVATAR: PlayerAvatar = { kit: 'beyonder', id: 'beyonder-pink', look: { preset: 'pink' }, source: 'default', model: null };
@@ -259,4 +274,42 @@ export async function loadOpponentAvatar(opts: LoadOthersOptions & { challengeId
   if (!challengeId) return null;
   const avatar = await inTime(opponentAvatar(challengeId, opts.kit, AVATAR_FORMAT), opts.timeoutMs);
   return avatar ? loadOrNull(avatar, opts) : null;
+}
+
+/** The shop window: in the kits the game declared (`kit`: one of them), the platform's looks the player may wear
+ *  (`owned`: let them play as one in this game with loadAvatar(card.avatar)) and those they may still unlock (`locked`,
+ *  with the price: show one on a stand with loadAvatar(card.avatar), never played in, and unlockLook(card) on a press).
+ *  Null signed out, outside a published game, from a host that predates it, or when it does not answer in time. */
+export async function loadLooks(opts: { kit?: string; timeoutMs?: number } = {}): Promise<ShopWindow | null> {
+  return inTime(lookCards(opts.kit, AVATAR_FORMAT), opts.timeoutMs);
+}
+
+/** How long unlockLook waits on the platform's sheet before it gives up (a sheet left open). */
+const UNLOCK_WAIT_MS = 10 * 60 * 1000;
+
+function unlockError(code: CapabilityError['code'], reason: string, message: string): CapabilityError {
+  const err = new Error(message) as CapabilityError;
+  err.code = code;
+  err.reason = reason;
+  return err;
+}
+
+/** Ask the platform to unlock a locked look of the shop window (a card of loadLooks().locked). The platform opens its own
+ *  sheet over the game and sells the look there; the promise resolves once the look is the player's ('unlocked', or
+ *  'owned' already) and rejects with a CapabilityError otherwise: 'cancelled' when the player closed the sheet (signed
+ *  out, the sheet asks them to sign in first) or it could not open just then, 'unavailable' where the look is not sold
+ *  here (a game no reviewer has approved yet, a live room, a host that predates the shop window). Call it from a press
+ *  on the look, never by itself. A player who wears it at once ("Wear it now") reaches the game through
+ *  onPlayerAvatarChange; read loadLooks() again for the cards. */
+export async function unlockLook(card: Pick<LookCard, 'kit' | 'preset'>): Promise<LookUnlockResult> {
+  const started = Date.now();
+  for (;;) {
+    const answer = await askLookUnlock(card);
+    if (answer && answer.outcome === 'pending') {
+      if (Date.now() - started > UNLOCK_WAIT_MS) throw unlockError('unavailable', 'timeout', 'the look sheet was left open');
+      continue; // the sheet is still open: ask again
+    }
+    if (answer && (answer.outcome === 'unlocked' || answer.outcome === 'owned')) return { outcome: answer.outcome };
+    throw unlockError('unavailable', 'no_answer', 'the look could not be unlocked here');
+  }
 }
