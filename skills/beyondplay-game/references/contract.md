@@ -439,7 +439,9 @@ and scenery may be built from shapes. The runner starter (section 5d) already pl
   picture, never played in. On a press on a locked look, `await unlockLook(card)`: the platform opens its own
   sheet over the game and sells it there (the game's creator earns 25% of the sale), and it resolves with
   `outcome: 'unlocked'` (or `'owned'`) once the look is theirs; it rejects with code `'cancelled'` when they close
-  the sheet and `'unavailable'` where it cannot be sold (a live room among them). The sheet offers "Wear it now":
+  the sheet (signed out, it asks them to sign in first) and `'unavailable'` where the look is not sold: until a
+  reviewer approves the game (the locked looks are listed, so you can build and test it), and in a live room.
+  Catch both and carry on. The sheet offers "Wear it now":
   then `onPlayerAvatarChange` brings the new look. Call `loadLooks()` again afterwards for the cards. Never open
   it by itself, at a game over or in the middle of a run.
 - The avatar is look only: whatever the player wears (a platform look, a holder's own COBI) never changes how a

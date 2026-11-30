@@ -39,8 +39,8 @@
 // and those they may still unlock (`locked`, with the price). A game may let the player play as an owned one in this
 // game (loadAvatar(card.avatar); keep the choice with player.save if you like), and may show a locked one on a stand
 // (loadAvatar(card.avatar) too, never played in). unlockLook(card) opens the platform's own sheet over the game for a
-// locked one, from a press on it: the platform sells it there and the game's creator earns a share of the sale. Never
-// hand a platform look out yourself.
+// locked one, from a press on it: the platform sells it there, once a reviewer approved the game, and the game's creator
+// earns a share of the sale. Never hand a platform look out yourself.
 //
 //   const looks = await loadLooks();                       // null signed out or outside a published game
 //   const outcome = await unlockLook(looks.locked[0]);     // rejects with code 'cancelled' when they close the sheet
@@ -296,9 +296,10 @@ function unlockError(code: CapabilityError['code'], reason: string, message: str
 
 /** Ask the platform to unlock a locked look of the shop window (a card of loadLooks().locked). The platform opens its own
  *  sheet over the game and sells the look there; the promise resolves once the look is the player's ('unlocked', or
- *  'owned' already) and rejects with a CapabilityError otherwise: 'cancelled' when the player closed the sheet,
- *  'unavailable' where the look cannot be unlocked here (signed out, the sheet asks them to sign in first). Call it from
- *  a press on the look, never by itself. A player who wears it at once ("Wear it now") reaches the game through
+ *  'owned' already) and rejects with a CapabilityError otherwise: 'cancelled' when the player closed the sheet (signed
+ *  out, the sheet asks them to sign in first) or it could not open just then, 'unavailable' where the look is not sold
+ *  here (a game no reviewer has approved yet, a live room, a host that predates the shop window). Call it from a press
+ *  on the look, never by itself. A player who wears it at once ("Wear it now") reaches the game through
  *  onPlayerAvatarChange; read loadLooks() again for the cards. */
 export async function unlockLook(card: Pick<LookCard, 'kit' | 'preset'>): Promise<LookUnlockResult> {
   const started = Date.now();
