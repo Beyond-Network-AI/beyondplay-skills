@@ -1,0 +1,73 @@
+name: Claude Security plugin
+
+on:
+  pull_request:
+    # Scan when a pull request opens, gets commits, is reopened, leaves draft,
+    # or changes its base branch. Official sample includes reopened and edited
+    # so a base-branch change is rescanned. Drafts are skipped in the job if
+    # below; ready_for_review scans once the pull request is marked ready.
+    types: [opened, synchronize, reopened, ready_for_review, edited]
+
+permissions:
+  actions: read
+  contents: read
+  pull-requests: write
+
+concurrency:
+  group: claude-security-${{ github.event.pull_request.number || github.ref }}
+  # Official rule: cancel in-progress runs, except a title/body-only edit
+  # that did not change the base branch (those repeat the earlier verdict).
+  cancel-in-progress: ${{ github.event.action != 'edited' || github.event.changes.base != null }}
+
+jobs:
+  # Comment-only: findings are posted as a review. Do not make this job a
+  # required status check, or a later fail_on change could block merges.
+  claude-security:
+    # Skip the merge queue, draft pull requests, and same-repo bot PRs
+    # (including Dependabot). Skipped runs pass. Do not skip fork PRs:
+    # official docs warn that a skipped job counts as passing.
+    if: >-
+      github.event_name != 'merge_group'
+      && github.event.pull_request.draft != true
+      && (!endsWith(github.actor, '[bot]')
+      || github.event.pull_request.head.repo.full_name != github.repository)
+    runs-on: ubuntu-24.04 # Keep this: only GitHub-hosted Linux runners work.
+    # Official sample uses 240. This 15-minute cap is a fuse for Actions
+    # minutes on the Free plan; raise it if reviews time out.
+    timeout-minutes: 15
+    outputs:
+      report: ${{ steps.claude-security.outputs.report }}
+    steps: &steps
+      # Keep this step as it is.
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+
+      - id: claude-security
+        # Pin the 0.13.0 release commit. Official docs: pin a full commit,
+        # never a branch; the action runs with sudo.
+        uses: anthropics/claude-plugins-official/plugins/claude-security@d0d514288960e7a78e1a76e4a3ec694416458726
+        with:
+          anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
+          # Draft fixes in the second job. "false" leaves them out (saves minutes).
+          suggest_patches: later
+          # Empty in the first job. The second job passes the first job's report.
+          report: ${{ needs.claude-security.outputs.report }}
+          # Comment-only: findings do not fail the job. The job can still fail
+          # if the scan itself errors or is incomplete.
+          fail_on: never
+
+      # Keep this step as it is: without it, "Re-run all jobs" posts the comments again.
+      - name: Receipt ${{ steps.claude-security.outputs.receipt }}
+        if: always()
+        run: "true"
+
+  # Suggested fixes, after the first job has ended. The same steps.
+  claude-security-fixes:
+    needs: claude-security
+    if: ${{ !cancelled() && needs.claude-security.outputs.report != '' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps: *steps
