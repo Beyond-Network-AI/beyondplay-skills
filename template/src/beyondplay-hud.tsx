@@ -175,9 +175,10 @@ export function HudRow({ at, left, center, right, wide }: { at: 'top' | 'bottom'
   );
 }
 
-/** Several pieces side by side inside one cell of a row. */
+/** Several pieces side by side inside one cell of a row; they wrap onto a second line rather than run into the
+ *  next cell on a narrow phone. */
 export function HudGroup({ children, gap = 8 }: { children?: ReactNode; gap?: number }) {
-  return <div style={{ display: 'flex', gap, alignItems: 'center' }}>{children}</div>;
+  return <div style={{ display: 'flex', flexWrap: 'wrap', gap, alignItems: 'center' }}>{children}</div>;
 }
 
 // ---------------------------------------------------------------- status
@@ -195,10 +196,11 @@ export function Stat({ icon, value, label, tone = 'plain', large }: { icon?: Ico
   );
 }
 
-/** Time left, m:ss. Turns to the danger colour and pulses for the last seconds. */
-export function Timer({ seconds, warnAt = 10 }: { seconds: number; warnAt?: number }) {
-  const s = Math.max(0, Math.ceil(seconds));
-  const warn = s <= warnAt;
+/** Time left, m:ss. Turns to the danger colour and pulses for the last seconds. With `up`, time spent
+ *  instead (a clock that counts up from 0:00 and never warns). */
+export function Timer({ seconds, warnAt = 10, up = false }: { seconds: number; warnAt?: number; up?: boolean }) {
+  const s = Math.max(0, up ? Math.floor(seconds) : Math.ceil(seconds));
+  const warn = !up && s <= warnAt;
   return (
     <div style={{ ...module(44), padding: '0 16px', gap: 6, borderColor: warn ? HUD.danger : HUD.line }}>
       <span className={warn ? 'bp-hud-pulse' : undefined} style={{ fontSize: 20, fontWeight: 700, letterSpacing: -0.4, fontVariantNumeric: 'tabular-nums', color: warn ? HUD.danger : HUD.ink, animation: warn ? 'bp-hud-pulse 700ms ease-in-out infinite' : undefined }}>
@@ -384,11 +386,13 @@ function MoveKeys({ keys }: { keys: 'wasd' | 'arrows' }) {
 /**
  * The end of a run: the score, a best if there is one, up to three short lines, then
  * Play again. Pass `onShare` only where the platform offers its share (can('share')).
+ * Pass `lowerIsBetter` when fewer wins (moves, seconds, strokes), as the challenge declares it,
+ * so "New best" shows for a lower score.
  */
-export function EndCard({ score, title = 'Score', best, lines = [], onPlayAgain, onShare, children }: { score: number; title?: string; best?: number | null; lines?: string[]; onPlayAgain: () => void; onShare?: () => void; children?: ReactNode }) {
+export function EndCard({ score, title = 'Score', best, lines = [], lowerIsBetter = false, onPlayAgain, onShare, children }: { score: number; title?: string; best?: number | null; lines?: string[]; lowerIsBetter?: boolean; onPlayAgain: () => void; onShare?: () => void; children?: ReactNode }) {
   useHudStyle();
   const scale = useHudScale();
-  const record = best != null && score > best;
+  const record = best != null && (lowerIsBetter ? score < best : score > best);
   const pill = (primary: boolean): CSSProperties => ({
     height: 52, padding: '0 28px', borderRadius: 26, border: primary ? 0 : `1px solid ${HUD.line}`, background: primary ? HUD.lit : 'transparent',
     color: primary ? '#1a1300' : HUD.ink, fontFamily: HUD.font, fontSize: 17, fontWeight: 700, letterSpacing: -0.2, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 8, touchAction: 'manipulation', cursor: 'pointer', width: '100%',

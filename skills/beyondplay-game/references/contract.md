@@ -352,6 +352,14 @@ The layout, on every screen:
 
 - **Top row is status** (what the player has): the score top left, time top centre, sound top
   right. At most five pieces, and one line across the full width (`wide`) for a level or boss bar.
+  On a phone a third of the width is about one `Stat`: a second one in the same cell goes in a
+  `HudGroup`, which wraps it onto a second line.
+- **A `Stat` is a number and at most one short word** (`<Stat value={pairsLeft} label="Pairs" />`),
+  never words in `value` or a phrase in `label`: a longer pill crowds its neighbours.
+- **`Timer` counts down** and turns to the danger colour for the last seconds; time spent is
+  `<Timer seconds={elapsed} up />`, which never warns.
+- **The end card knows the board's direction:** pass `lowerIsBetter` to `EndCard` when the
+  challenge declares it (moves, seconds, strokes), so "New best" shows for a lower score.
 - **Bottom row is controls** (what the player does): movement under the left thumb, one 64 px
   action and at most one 52 px second action under the right. A one-thumb game needs no controls
   at all: the whole screen is the button.
