@@ -415,7 +415,7 @@ anim.setSpeed('run', speed / 8.5); anim.update(dt); // every frame, on the rende
 In a 3D game where the player controls a character, the hero is the player, as the look they chose in
 the app. Use another character only when the creator names one; never build the hero from shapes.
 People and animals come from the library; creatures it lacks (aliens, slimes, drones), vehicles, props
-and scenery may be built from shapes. The runner starter (section 5d) already plays the player's avatar.
+and scenery may be built from shapes. Every genre starter (section 5d) already plays the player's avatar.
 
 - Declare every avatar kit, so the player shows as whatever they chose: `uses: ['player.avatar:beyonder',
   'player.avatar:ape', 'player.avatar:bull', 'player.avatar:bear']` on `defineSoloGame`. Without it the
@@ -559,7 +559,7 @@ const bull = await avatars.build({ collection: 'cobi', traits: item.traits, wear
 
 ## 5d. Genre starters
 
-`npm run new-game -- <slug> "Name" --starter runner` lays a genre starter over the template: a
+`npm run new-game -- <slug> "Name" --starter <name>` lays a genre starter over the template: a
 complete game of that genre that passes the ladder as scaffolded, with its engine
 (`src/game.ts`), its scene (`src/scene.ts`), the shell, the check driver, a sound set and a music
 loop from the asset library (credited in `CREDITS.md`), the HUD kit and the player's own avatar,
@@ -570,6 +570,29 @@ animated. Start from the starter that is nearest your idea and change it; keep i
   the runner's sprint, jump, slide, hit and knockout made for the bull, fitted to its body with
   `me.kitAvatar.fit(...)`. three.js; measured with five looks, 8 to 16 draw calls and 18,000 to 42,000
   triangles (the heaviest dressed apes add about 20,000 more).
+- `platformer`: a sixty-second climb up floating platforms drawn from the seed (gaps, swinging
+  platforms, springs, stars, checkpoints); a fall returns the player to the last checkpoint. A
+  camera-relative stick and one jump button. The player's own avatar with its shared idle, run,
+  jump, fall, land and victory. three.js; measured with nine looks, 11 to 20 draw calls and 40,000 to
+  64,000 triangles.
+- `arena`: a round neon arena, ninety seconds or three hits, a stick and one dash that hops clear of
+  hazards; seeded waves of sweeping and sliding lasers, dropping tiles and chasing drones; gems. The
+  player's own avatar with its shared idle, run, jump, fall and victory. three.js; measured with five
+  looks, 22 to 32 draw calls and 23,000 to 48,000 triangles.
+- `hoops`: sixty seconds of street basketball: swipe up to shoot (or hold and release Space), the ball
+  on a real arc with rim and board bounces, a streak multiplier, and a hoop that moves or slides
+  every three makes (seeded). The player's own avatar playing a jump shot, cheer and victory.
+  three.js; measured with nineteen looks, 29 to 38 draw calls and 24,000 to 55,000 triangles.
+- `dance`: a rhythm game on a club stage: notes in four lanes to one music loop at a fixed tempo,
+  Perfect, Good or Miss, a combo multiplier, a chart drawn from the seed. The player's own avatar
+  dances while the combo holds (hip-hop, samba, slide, YMCA, a backflip on a big combo) and stumbles
+  on a miss. three.js; measured with three looks, 31 to 45 draw calls and 19,000 to 46,000
+  triangles.
+- `explorer`: sixty seconds in a small night park: coins and stars from the seed, a bonus star every
+  fifteen seconds, blocks, ramps and hover pads to jump onto. The park's layout is plain data in
+  the engine, so it reshapes into any collect-things-in-a-world game. The player's own avatar with
+  its shared idle, walk, run, jump, land, wave and cheer. three.js; measured with seven looks, 24 to
+  27 draw calls and 38,000 to 62,000 triangles.
 
 ## 5e. Saved progress
 

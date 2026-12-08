@@ -12,6 +12,7 @@ This kit is everything the agent needs and nothing it does not:
 |---|---|
 | `skills/beyondplay-game/` | The skill: the platform contract, the mobile and feed rules, the checks, assets and audio, style, submission. Works in Claude Code and in any agent that reads `SKILL.md`. |
 | `template/` | The starter game (Tap Timing): the platform-owned shell, the one config file, a deterministic engine, a React shell, the test hook and the driver the checks use. Builds and passes every check as shipped. |
+| `starters/` | Genre starters laid over the template with `--starter <name>`: `runner`, `platformer`, `arena`, `hoops`, `dance` and `explorer`. Each is a complete 3D game with the player's own avatar, a sound set, a music loop and the HUD kit, and passes every check as scaffolded. |
 | `tools/beyondplay-check/` | The validator: the same rules, codes and limits as the platform's hosted check. |
 | `scripts/` | Scaffold, build, the browser checks, conformance, art rendering, packing. |
 | `docs/MCP.md` | Connecting to the creator MCP and what its tools do. |

@@ -1,0 +1,6 @@
+{
+  "title": "Neon Arena",
+  "description": "A 3D arena survival game seen from a high three-quarter camera: a round neon arena, ninety seconds or three hits, a thumb stick to move and one dash that hops clear of everything for a moment. Waves drawn from the match seed get harder as the clock runs: sweeping lasers, floor tiles that glow then drop, drones that chase. Gems to collect, ten points each, plus two for every second survived. The player's own avatar (the look they chose in the app) with blended idle, run, hop, hit and victory animation, a sound set and a music loop from the asset library, and the HUD kit. Replace the hazards, the waves, the arena and the scoring; keep the shape of src/game.ts (the engine) and src/App.tsx (the shell).",
+  "dependencies": ["three"],
+  "devDependencies": ["@types/three"]
+}

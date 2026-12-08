@@ -1,0 +1,6 @@
+{
+  "title": "Sky Climb",
+  "description": "A 3D platformer: run and jump up a course of floating platforms drawn from the match seed, with gaps, platforms that swing side to side, springs, stars to collect and checkpoints, for sixty seconds; a fall drops the player back to the last checkpoint. The player's own avatar (the look they chose in the app) with blended idle, run, jump, fall, land and victory animation, a camera-relative stick and a jump button (WASD or the arrows and Space on a keyboard), a chase camera that never goes inside a platform, a sound set and a music loop from the asset library, and the HUD kit. Replace the course, the jump, the scoring and the scene; keep the shape of src/game.ts (the engine) and src/App.tsx (the shell).",
+  "dependencies": ["three"],
+  "devDependencies": ["@types/three"]
+}
