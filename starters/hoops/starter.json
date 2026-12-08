@@ -1,0 +1,6 @@
+{
+  "title": "Street Hoops",
+  "description": "A 3D basketball shooting game on a neon street court at night: sixty seconds of jump shots at one hoop, a swipe up to shoot (how far up is the power, the slant is the aim; Space and the arrows on a keyboard) with a trajectory hint that follows the thumb, the ball on a real arc off the rim, the board and through the net, a streak that multiplies every make, and the hoop moving to a new spot or sliding after every three makes. The shooter is the player's own avatar (the look they chose in the app) with its idle, jump shot, clap, cheer and victory, a sound set and a music loop from the asset library, and the HUD kit. Replace the hoop's spots, the scoring, the clock and the court; keep the shape of src/game.ts (the engine, where the ball flies) and src/App.tsx (the shell).",
+  "dependencies": ["three"],
+  "devDependencies": ["@types/three"]
+}
