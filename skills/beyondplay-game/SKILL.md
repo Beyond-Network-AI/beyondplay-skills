@@ -66,7 +66,7 @@ in the app (a Beyonder, an ape, a bull or a bear), loaded with
 declared in `uses` (`player.avatar:beyonder`, `player.avatar:ape`,
 `player.avatar:bull`, `player.avatar:bear`). Use another character only when
 the creator names one, and never build the hero from shapes; creatures the
-library lacks may be (contract section 5c). The runner starter already plays
+library lacks may be (contract section 5c). Every genre starter already plays
 the player's avatar. Other players are their own avatars too: everyone in a
 live room with `loadRoomAvatars({ crowd: true })` (each other player in one
 draw call), a duel's opponent with `loadOpponentAvatar()`; bots are drawn the
@@ -92,7 +92,7 @@ Node 20 or newer. The checks on a machine without that browser can point
 
 ```bash
 npm run new-game -- <slug> "Display Name"      # slug: ^[a-z0-9][a-z0-9-]{2,40}$
-npm run new-game -- <slug> "Display Name" --starter runner   # or start from a genre starter (contract section 5d)
+npm run new-game -- <slug> "Display Name" --starter runner   # or platformer, arena, hoops, dance, explorer (contract section 5d)
 ```
 
 The scaffold copies the template, sets `<title>`, writes
