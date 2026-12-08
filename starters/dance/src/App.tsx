@@ -6,7 +6,7 @@ import { getMatch } from './beyondplay-kit';
 import { haptic } from './haptics';
 import { can, onCapabilities, request } from './beyondplay-platform';
 import { Callout, EndCard, Hud, HudButton, HudRow, Meter, Stat, setHudTheme } from './beyondplay-hud';
-import { isMuted, loadSound, loadSounds, play, setMuted, startMusic, stopMusic } from './beyondplay-audio';
+import { isMuted, loadSounds, play, setMuted, startMusic, stopMusic } from './beyondplay-audio';
 import { bindKeys } from './keys';
 
 // The shell of the dance starter: one canvas, the HUD kit over it, an end card.
@@ -17,21 +17,38 @@ import { bindKeys } from './keys';
 // Keep the loop, the hold, the ready call, the single submit, the replay paths
 // and the test hook.
 //
-// The music keeps time. The loop starts on a bar line of the engine's clock, so
-// its beats fall on the chart's; while it plays, the shell steps the engine to
-// the loop's own time since it started, so a slow frame never pulls the notes
-// off the beat. Until the first touch (no sound may play before it), with the
-// page hidden, or whenever the two part, the engine runs on the frame clock
-// like any game. Muted, the loop still plays silently and keeps the time. The
-// engine never reads either clock: it only counts steps.
+// The music keeps time. The loop starts from its top on a bar line of the
+// engine's clock, so its beats fall on the chart's (a run is shorter than the
+// loop, so it never wraps mid-run); while it plays, the shell steps the engine
+// to the loop's own time since it started, so a slow frame never pulls the
+// notes off the beat. Until the first touch (no sound may play before it),
+// while the loop loads, with the page hidden, or whenever the two part, the
+// engine runs on the frame clock like any game. Muted, the loop still plays
+// silently and keeps the time. The engine never reads either clock: it only
+// counts steps.
+//
+// A start must sound on the very frame its bar line comes, so the loop has to
+// be decoded by then. The first touch asks the audio module for it and stops
+// it at once, before it can sound: the module fetches and decodes it in the
+// background and keeps it, and a start after that is immediate. The shell
+// depends on nothing inside src/beyondplay-audio.ts for this: it watches the
+// loop's file being fetched (Resource Timing), allows DECODE_MS after the
+// fetch, then waits for a bar line. A start that has to fetch the file again
+// (a decode slower than that, or a module that one day no longer keeps the
+// loop) would sound late: it is stopped before it can, and tried again later;
+// after TRIES the run goes on without music, still in time and with no error.
 setHudTheme({ lit: '#ff4fd8', open: '#2fe7ff', smoke: 'rgba(18, 6, 36, 0.66)' });
 
 const DT_MS = DT * 1000;
 const MUSIC = '/assets/library/music-modern/loop/electro-runner.ogg';
 /** The lanes' verbs, left to right, as src/beyondplay.config.ts declares their keys. */
 const LANE_VERBS = ['step left', 'step down', 'step up', 'step right'];
+const MUSIC_VOLUME = 0.6;
 const CATCH_UP = Math.round(0.5 / DT);     // the most the engine runs in one frame to keep up with the music
-const SETTLE = Math.round(0.3 / DT);       // after the first touch, the audio wakes before the loop starts
+const SETTLE = Math.round(0.3 / DT);       // the least time before a start (the audio wakes from a hidden page)
+const DECODE_MS = 2000;                    // after the loop's file is fetched, time for the module to decode it
+const UNSEEN_MS = 6000;                    // no fetch seen (no Resource Timing here): start after this long anyway
+const TRIES = 4;                           // starts that had to fetch again before the run goes on without music
 const rankOf = (accuracy: number) => (accuracy >= 0.95 ? 'S' : accuracy >= 0.85 ? 'A' : accuracy >= 0.7 ? 'B' : accuracy >= 0.5 ? 'C' : 'D');
 
 interface Over { score: number; best: number | null; rank: string; accuracy: number; bestCombo: number; perfects: number; goods: number }
@@ -110,8 +127,37 @@ export default function App() {
       },
     });
 
-    // The music's state: 'off' until the first touch, 'waiting' for a bar line to start on, 'on' while it keeps time.
-    const music = { state: 'off' as 'off' | 'waiting' | 'on', from: 0, step: 0, at: 0, restart: false };
+    // The music: 'off' until the first touch, 'loading' until it is decoded, 'waiting' for a bar line, 'on' while it
+    // keeps time, 'none' when it could not be started in time (the run goes on without it).
+    const music = {
+      state: 'off' as 'off' | 'loading' | 'waiting' | 'on' | 'none',
+      ready: -1,     // loading: the render time it is decoded by (-1: from the next frame on)
+      from: 0,       // waiting: it starts on the first bar line at or after this step
+      step: 0,       // on: the engine step its top played on
+      at: 0,         // on: the time its top played at (performance.now, the timeline frames and events share)
+      fetches: 0,    // fetches of its file seen so far
+      started: 0,    // `fetches` when it last started: one more means that start had to fetch, so it would sound late
+      tries: 0,
+      restart: false,
+    };
+    let watch: PerformanceObserver | null = null;
+    try {
+      watch = new PerformanceObserver((list) => {
+        for (const entry of list.getEntries()) {
+          if (!entry.name.endsWith(MUSIC)) continue;
+          music.fetches += 1;
+          const done = (entry as PerformanceResourceTiming).responseEnd || entry.startTime + entry.duration;
+          if (music.state === 'on' && music.fetches > music.started) {
+            // That start is still decoding: stop it before it sounds late, and try again once the module has it.
+            stopMusic();
+            music.tries += 1;
+            music.state = music.tries >= TRIES ? 'none' : 'loading';
+          }
+          if (music.state === 'loading') music.ready = done + DECODE_MS * (1 + music.tries);
+        }
+      });
+      watch.observe({ type: 'resource' });
+    } catch { watch = null; }
     const reset = () => {
       setOver(null); setScore(0); setCombo(0); setBeats(0); setCallout(null);
       g.reset();
@@ -187,8 +233,14 @@ export default function App() {
     canvas.addEventListener('pointercancel', onPointerUp);
     // Keys on a desktop: the verbs declared in src/beyondplay.config.ts (display.keys), an addition to touch.
     const unbindKeys = bindKeys(display.keys, Object.fromEntries(LANE_VERBS.map((verb, lane) => [verb, (down: boolean, e?: KeyboardEvent) => { if (down) act(lane, e?.timeStamp ?? NaN); }])));
-    // The first touch wakes the audio (src/beyondplay-audio.ts listens for it too): the loop waits for a bar line.
-    const onFirstTouch = () => { if (music.state === 'off') { music.state = 'waiting'; music.from = g.step + SETTLE; } };
+    // The first touch wakes the audio (src/beyondplay-audio.ts listens for it first): ask for the loop and stop it at
+    // once, so it loads and decodes without a sound, ready to start on a bar line.
+    const onFirstTouch = () => {
+      if (music.state !== 'off' || testMode) return;
+      startMusic(MUSIC, { volume: MUSIC_VOLUME });
+      stopMusic();
+      music.state = 'loading';
+    };
     window.addEventListener('pointerdown', onFirstTouch, true);
     window.addEventListener('keydown', onFirstTouch, true);
 
@@ -197,10 +249,12 @@ export default function App() {
     window.addEventListener('resize', resize);
 
     // The loop: the music's time or the frame clock in, whole steps out. Test mode never steps here.
-    const startLoop = (now: number) => {
+    const startLoop = () => {
       stopMusic();
-      startMusic(MUSIC, { volume: 0.6 }); // the buffer is warm (below), so it starts in this frame
-      music.state = 'on'; music.step = g.step; music.at = now;
+      music.started = music.fetches;
+      startMusic(MUSIC, { volume: MUSIC_VOLUME }); // decoded already, so it sounds now (the watch checks)
+      music.state = 'on'; music.step = g.step;
+      music.at = performance.now(); // the moment it sounds (audio timing, never the engine's): the frame began earlier
     };
     let last = NaN; // render clock only; the engine counts steps
     let acc = 0;
@@ -211,7 +265,11 @@ export default function App() {
       const dtSec = Number.isFinite(last) ? Math.min(0.1, (now - last) / 1000) : 0;
       last = now;
       if (!testMode && live.current) {
-        if (music.restart) { music.restart = false; acc = 0; if (music.state !== 'off') startLoop(now); }
+        if (music.state === 'loading') {
+          if (music.ready < 0) music.ready = now + (watch ? UNSEEN_MS : 2 * DECODE_MS);
+          if (now >= music.ready) { music.state = 'waiting'; music.from = g.step + SETTLE; }
+        }
+        if (music.restart) { music.restart = false; acc = 0; if (music.state === 'on' || music.state === 'waiting') startLoop(); }
         if (music.state === 'on') {
           // The music's clock: step to the loop's own time since it started on music.step.
           const behind = music.step + Math.floor((now - music.at) / DT_MS) - g.step;
@@ -229,7 +287,7 @@ export default function App() {
           // The frame clock: real time in, whole steps out, a slow frame clamped.
           acc += dtSec * 1000;
           while (acc >= DT_MS && g.phase === 'playing') {
-            if (music.state === 'waiting' && g.step >= music.from && g.step % BAR_STEPS === 0) { startLoop(now); acc = 0; break; }
+            if (music.state === 'waiting' && g.step >= music.from && g.step % BAR_STEPS === 0) { startLoop(); acc = 0; break; }
             g.stepOnce();
             acc -= DT_MS;
           }
@@ -254,9 +312,6 @@ export default function App() {
           win: '/assets/library/sfx-modern/flow/win-1.ogg',
           record: '/assets/library/sfx-modern/flow/high-score-1.ogg',
         });
-        // Warm the loop: src/beyondplay-audio.ts keeps a music buffer under `music:<url>`, so decoding it now lets
-        // startMusic begin on the very frame the bar line comes (a cold start would land off the beat).
-        void loadSound(`music:${MUSIC}`, MUSIC);
         // The player's best in this game, for the end card (null for a first run, or signed out).
         request('player.stats').then((stats) => {
           const best = stats?.best ?? null;
@@ -276,6 +331,7 @@ export default function App() {
       window.removeEventListener('pointerdown', onFirstTouch, true);
       window.removeEventListener('keydown', onFirstTouch, true);
       window.removeEventListener('resize', resize);
+      watch?.disconnect();
       unbindKeys();
       stopMusic();
       scene.dispose();

@@ -6,4 +6,4 @@
 - BeyondPlay modern sound effects by BeyondPlay (own), https://github.com/Beyond-Network-AI/beyondplay-games/tree/main/library/packs/sfx-modern [library: sfx-modern/flow/high-score-1]
 - BeyondPlay modern sound effects by BeyondPlay (own), https://github.com/Beyond-Network-AI/beyondplay-games/tree/main/library/packs/sfx-modern [library: sfx-modern/world/crowd-cheer-1]
 - BeyondPlay modern sound effects by BeyondPlay (own), https://github.com/Beyond-Network-AI/beyondplay-games/tree/main/library/packs/sfx-modern [library: sfx-modern/world/crowd-aww-1]
-- BeyondPlay modern music by BeyondPlay (own), https://github.com/Beyond-Network-AI/beyondplay-games/tree/main/library/packs/music-modern (its first 32 bars, 60.000 s at 128 BPM, cut to loop once a run) [library: music-modern/loop/electro-runner]
+- BeyondPlay modern music by BeyondPlay (own), https://github.com/Beyond-Network-AI/beyondplay-games/tree/main/library/packs/music-modern [library: music-modern/loop/electro-runner]

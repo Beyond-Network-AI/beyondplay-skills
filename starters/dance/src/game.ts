@@ -1,6 +1,6 @@
 // Dance Off starter engine: four lanes, notes on the beat of one music loop, a
 // tap as each note reaches the line, judged Perfect, Good or Miss. A combo
-// multiplies the points. One run is one loop of the music: 32 bars at 128 BPM,
+// multiplies the points. One run is the loop's first 32 bars at 128 BPM:
 // sixty seconds. Make it your own game: change the chart, the windows, the
 // scoring. Keep its shape: it is the deterministic core the platform's checks
 // rely on.
@@ -19,7 +19,7 @@
 //     to its events and shows them.
 //
 // A run must end, and no score is free:
-//   - The run ends by the clock (RUN_STEPS), one loop of the music; the chart
+//   - The run ends by the clock (RUN_STEPS), 32 bars of the music; the chart
 //     covers all of it and gets denser bar by bar.
 //   - A note is worth points once. A tap that reaches a note too early is its
 //     Miss, and a tap that reaches no note breaks the combo and costs a little,
@@ -29,12 +29,16 @@
 
 export const DT = 1 / 120;
 
-// The music: library music-modern/loop/electro-runner, its first 32 bars (60.000 s). Tempo and first beat measured
-// from the file with ffmpeg (kick onsets over bars 8 to 39: 127.99 BPM, the kick's attack 0.07 s into the file).
-// Another track: measure its BPM and first beat the same way and change these three, and BARS to the bars it holds.
+// The music: library music-modern/loop/electro-runner exactly as the asset host serves it, a 40-bar loop (75.1 s).
+// Tempo and first beat measured on that file with ffmpeg: the kick's attack on beats 1 and 4 of every bar sits on a
+// 128.00 BPM grid whose first beat is 0.071 s into the file, the same to within a millisecond in every 15 s of it.
+// The shell starts the loop from its top on a bar line of the engine's clock, and a run (BARS) is shorter than the
+// loop (LOOP_BARS), so the loop never wraps during a run and its beats stay on the chart's. Another track: measure
+// its BPM and first beat the same way, set these, LOOP_BARS to the bars it holds, and BARS to at most that.
 export const BPM = 128;
-export const BEAT_OFFSET = 0.07;   // seconds from the start of the music file to its first beat
-export const BARS = 32;            // the run: one loop of the music
+export const BEAT_OFFSET = 0.071;  // seconds from the start of the music file to its first beat
+export const LOOP_BARS = 40;       // the bars the music file holds before it loops
+export const BARS = 32;            // the run: the loop's first 32 bars
 export const BEATS_PER_BAR = 4;
 export const BEAT = 60 / BPM;      // seconds a beat (0.46875 s)
 export const BEAT_STEPS = BEAT / DT;                      // 56.25 steps a beat
