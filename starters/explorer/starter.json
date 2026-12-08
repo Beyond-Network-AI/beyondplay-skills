@@ -1,0 +1,6 @@
+{
+  "title": "Star Park",
+  "description": "A 3D free-roam collector: a small island park at night (glowing paths, trees, ramps, raised blocks, hover pads, a fountain) where coins and stars are scattered from the match seed and a big bonus star appears every fifteen seconds somewhere new; sixty seconds to pick up as much as you can. The player's own avatar (the look they chose in the app) walks and runs with a stick, camera-relative, under a follow camera that pulls in rather than clipping through scenery, and jumps to reach the high pickups, with idle, walk, run, jump, land, wave and cheer moves, a sound set and a music loop from the asset library, and the HUD kit. Replace the park (PARK), what is scattered in it, the scoring and the scene; keep the shape of src/game.ts (the engine) and src/App.tsx (the shell).",
+  "dependencies": ["three"],
+  "devDependencies": ["@types/three"]
+}
