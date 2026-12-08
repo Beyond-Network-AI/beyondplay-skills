@@ -1,0 +1,6 @@
+{
+  "title": "Dance Off",
+  "description": "A 3D rhythm game on a neon club stage: notes ride four lit lanes toward a hit line in time with one music loop at a fixed, measured tempo (128 BPM, 32 bars, sixty seconds), and a tap on the lane (D F J K or the arrows on a keyboard) as each reaches the line scores Perfect, Good or Miss; a combo multiplies the points. The player's own avatar (the look they chose in the app) dances on the stage while the combo holds, switching dances as it grows (hip-hop, samba, slide, YMCA, a backflip every fifty) and stumbling on a miss, with a sound set and the music loop from the asset library, and the HUD kit. The chart is drawn from the match seed and the tempo, so a duel is fair; the music keeps the notes on the beat, and the game runs on its own fixed-step clock when there is no sound. Replace the chart and its phrases, the windows, the scoring, the music (measure its BPM and first beat) and the stage; keep the shape of src/game.ts (the engine) and src/App.tsx (the shell, with its music clock).",
+  "dependencies": ["three"],
+  "devDependencies": ["@types/three"]
+}

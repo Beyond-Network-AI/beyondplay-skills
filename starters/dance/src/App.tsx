@@ -1,0 +1,311 @@
+import { useEffect, useRef, useState } from 'react';
+import { BAR_STEPS, BARS, BEATS_PER_BAR, DanceGame, DT, MISS, PERFECT, multiplier } from './game';
+import { DanceScene } from './scene';
+import { challenge, display } from './beyondplay.config';
+import { getMatch } from './beyondplay-kit';
+import { haptic } from './haptics';
+import { can, onCapabilities, request } from './beyondplay-platform';
+import { Callout, EndCard, Hud, HudButton, HudRow, Meter, Stat, setHudTheme } from './beyondplay-hud';
+import { isMuted, loadSound, loadSounds, play, setMuted, startMusic, stopMusic } from './beyondplay-audio';
+import { bindKeys } from './keys';
+
+// The shell of the dance starter: one canvas, the HUD kit over it, an end card.
+// It turns real time into whole engine steps, shows what the engine reports
+// (scene, sound, haptics) and never decides gameplay. A tap on a lane (anywhere
+// above it, on a phone each lane is a quarter of the screen; two fingers for a
+// two-lane step) or its key on a keyboard (D F J K, or the arrows) plays it.
+// Keep the loop, the hold, the ready call, the single submit, the replay paths
+// and the test hook.
+//
+// The music keeps time. The loop starts on a bar line of the engine's clock, so
+// its beats fall on the chart's; while it plays, the shell steps the engine to
+// the loop's own time since it started, so a slow frame never pulls the notes
+// off the beat. Until the first touch (no sound may play before it), with the
+// page hidden, or whenever the two part, the engine runs on the frame clock
+// like any game. Muted, the loop still plays silently and keeps the time. The
+// engine never reads either clock: it only counts steps.
+setHudTheme({ lit: '#ff4fd8', open: '#2fe7ff', smoke: 'rgba(18, 6, 36, 0.66)' });
+
+const DT_MS = DT * 1000;
+const MUSIC = '/assets/library/music-modern/loop/electro-runner.ogg';
+/** The lanes' verbs, left to right, as src/beyondplay.config.ts declares their keys. */
+const LANE_VERBS = ['step left', 'step down', 'step up', 'step right'];
+const CATCH_UP = Math.round(0.5 / DT);     // the most the engine runs in one frame to keep up with the music
+const SETTLE = Math.round(0.3 / DT);       // after the first touch, the audio wakes before the loop starts
+const rankOf = (accuracy: number) => (accuracy >= 0.95 ? 'S' : accuracy >= 0.85 ? 'A' : accuracy >= 0.7 ? 'B' : accuracy >= 0.5 ? 'C' : 'D');
+
+interface Over { score: number; best: number | null; rank: string; accuracy: number; bestCombo: number; perfects: number; goods: number }
+
+export default function App() {
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const resetRef = useRef<() => void>(() => {});
+  const bestRef = useRef<number | null>(null);
+  const [score, setScore] = useState(0);
+  const [combo, setCombo] = useState(0);
+  const [beats, setBeats] = useState(0);
+  const [muted, setMutedState] = useState(isMuted());
+  const [callout, setCallout] = useState<string | null>(null);
+  const [over, setOver] = useState<Over | null>(null);
+  // The platform's share: shown only where the host offers it.
+  const [canShare, setCanShare] = useState(false);
+  useEffect(() => onCapabilities(() => setCanShare(can('share'))), []);
+
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    // Test mode, only under ?bp_test=1: the loop draws but never steps; the checks step the engine.
+    const testMode = new URLSearchParams(window.location.search).get('bp_test') === '1';
+    const scene = new DanceScene(canvas, testMode);
+    // The player has tapped this run: before that, misses pass quietly (a card nobody has touched yet in the feed).
+    const engaged = { current: false };
+    let sayTimer = 0;
+    const say = (text: string) => {
+      setCallout(text);
+      clearTimeout(sayTimer);
+      sayTimer = window.setTimeout(() => setCallout(null), 1600);
+    };
+    const rng = () => g.cosmeticRng();
+    // A miss or a stray: the dancer stumbles; the combo it ended buzzes when it was big, and the crowd groans.
+    const broken = (broke: number) => {
+      if (!engaged.current) return;
+      play('miss', { volume: 0.35 });
+      scene.event('stumble');
+      if (broke >= 10) haptic('warning');
+      if (broke >= 20) play('aww', { volume: 0.5 });
+    };
+
+    const g = new DanceGame(getMatch()?.seed ?? null, {
+      onScoreChange: (s) => { setScore(s); challenge.progress(s); },
+      onJudge: (note, kind, now, broke) => {
+        setCombo(now);
+        if (kind === MISS) {
+          if (engaged.current) scene.judge(note.lane, MISS, rng);
+          broken(broke);
+          return;
+        }
+        scene.judge(note.lane, kind, rng);
+        play(kind === PERFECT ? 'perfect' : 'good', { volume: kind === PERFECT ? 0.5 : 0.4 });
+        haptic('impact-light');
+        if (now % 50 === 0) { scene.event('flip'); play('cheer', { volume: 0.6 }); haptic('success'); say(`${now} combo`); }
+        else if (now > 1 && multiplier(now) > multiplier(now - 1)) { play('combo', { volume: 0.6 }); haptic('success'); say(`Combo x${multiplier(now)}`); }
+      },
+      onTap: (lane, reached, broke) => {
+        scene.press(lane);
+        if (reached !== 'stray') return;
+        scene.judge(lane, MISS, rng);
+        setCombo(0);
+        broken(broke);
+      },
+      onGameOver: (s) => {
+        const best = bestRef.current;
+        scene.event('end');
+        play(best !== null && s > best ? 'record' : 'win', { volume: 0.7 });
+        play('cheer', { volume: 0.5 });
+        haptic('success');
+        clearTimeout(sayTimer);
+        setCallout(null);
+        setOver({ score: s, best, rank: rankOf(g.accuracy), accuracy: Math.round(g.accuracy * 100), bestCombo: g.bestCombo, perfects: g.perfects, goods: g.goods });
+        bestRef.current = best === null ? s : Math.max(best, s); // the next run's card measures against this one too
+        challenge.submit(s); // exactly once per run, through the kit
+      },
+    });
+
+    // The music's state: 'off' until the first touch, 'waiting' for a bar line to start on, 'on' while it keeps time.
+    const music = { state: 'off' as 'off' | 'waiting' | 'on', from: 0, step: 0, at: 0, restart: false };
+    const reset = () => {
+      setOver(null); setScore(0); setCombo(0); setBeats(0); setCallout(null);
+      g.reset();
+      scene.event('run');
+      music.restart = true; // the loop starts again from its top with the run, on the next frame
+    };
+    resetRef.current = reset;
+    (window as any).BeyondPlay?.on?.('play_again', reset);
+
+    // The test hook: the checks step the engine through tick(n) and play it through tapAtStep(step, lane).
+    if (testMode) {
+      (window as any).__bpTest = {
+        tapAtStep: (step: number, lane: number) => g.tapAtStep(step, lane),
+        tick: (n: number) => { for (let i = 0; i < n; i++) g.stepOnce(); },
+        state: () => ({
+          phase: g.phase,
+          score: g.score,
+          step: g.step,
+          hash: g.hash,
+          combo: g.combo,
+          bestCombo: g.bestCombo,
+          perfects: g.perfects,
+          goods: g.goods,
+          misses: g.misses,
+          strays: g.strays,
+          plan: g.notes.map((n) => [Math.round(n.step), n.lane]), // each note: the step nearest its time, its lane
+        }),
+        perf: () => scene.perf(),
+        reset,
+      };
+    }
+
+    // Preboot hold: the feed boots neighbour cards early. Paint, but do not run
+    // the simulation until this iframe is in the top-level viewport.
+    const live = { current: testMode };
+    try {
+      const io = new IntersectionObserver((es) => {
+        if (es.some((e) => e.isIntersecting && e.intersectionRatio >= 0.4)) { live.current = true; io.disconnect(); }
+      }, { threshold: [0, 0.4, 1] });
+      io.observe(document.documentElement);
+      if (!testMode) setTimeout(() => { if (!live.current && window.self === window.top) live.current = true; }, 1500);
+    } catch { live.current = true; }
+
+    // Where the engine's clock stood at the last frame, so a touch is played at the step it happened on (its event
+    // time), not at the next frame's: on a slow phone that is most of a Perfect window.
+    const clock = { now: NaN, step: 0, acc: 0 };
+    const stepAt = (time: number): number => {
+      const next = g.step + 1;
+      if (testMode || !Number.isFinite(time) || !Number.isFinite(clock.now)) return next;
+      const ms = music.state === 'on' ? music.step * DT_MS + (time - music.at) : clock.step * DT_MS + clock.acc + (time - clock.now);
+      const step = Math.round(ms / DT_MS);
+      return step > next + 12 ? next : Math.max(next, step); // a time from another clock: the next step
+    };
+
+    // Input: pointer events first (a tap on a lane; each finger its own), keys as an addition. Every input is
+    // recorded and applied by the engine at its step.
+    const act = (lane: number, time: number) => {
+      if (g.phase !== 'playing' || !live.current) return;
+      engaged.current = true;
+      g.tapAtStep(stepAt(time), lane);
+    };
+    const onPointerDown = (e: PointerEvent) => {
+      e.preventDefault();
+      canvas.setPointerCapture(e.pointerId);
+      const rect = canvas.getBoundingClientRect();
+      act(scene.laneAt(e.clientX - rect.left), e.timeStamp);
+    };
+    const onPointerUp = (e: PointerEvent) => {
+      if (canvas.hasPointerCapture(e.pointerId)) canvas.releasePointerCapture(e.pointerId);
+    };
+    canvas.addEventListener('pointerdown', onPointerDown);
+    canvas.addEventListener('pointerup', onPointerUp);
+    canvas.addEventListener('pointercancel', onPointerUp);
+    // Keys on a desktop: the verbs declared in src/beyondplay.config.ts (display.keys), an addition to touch.
+    const unbindKeys = bindKeys(display.keys, Object.fromEntries(LANE_VERBS.map((verb, lane) => [verb, (down: boolean, e?: KeyboardEvent) => { if (down) act(lane, e?.timeStamp ?? NaN); }])));
+    // The first touch wakes the audio (src/beyondplay-audio.ts listens for it too): the loop waits for a bar line.
+    const onFirstTouch = () => { if (music.state === 'off') { music.state = 'waiting'; music.from = g.step + SETTLE; } };
+    window.addEventListener('pointerdown', onFirstTouch, true);
+    window.addEventListener('keydown', onFirstTouch, true);
+
+    const resize = () => scene.resize(window.innerWidth, window.innerHeight);
+    resize();
+    window.addEventListener('resize', resize);
+
+    // The loop: the music's time or the frame clock in, whole steps out. Test mode never steps here.
+    const startLoop = (now: number) => {
+      stopMusic();
+      startMusic(MUSIC, { volume: 0.6 }); // the buffer is warm (below), so it starts in this frame
+      music.state = 'on'; music.step = g.step; music.at = now;
+    };
+    let last = NaN; // render clock only; the engine counts steps
+    let acc = 0;
+    let raf = 0;
+    let readySent = false;
+    let shownBeat = 0;
+    const frame = (now: number) => {
+      const dtSec = Number.isFinite(last) ? Math.min(0.1, (now - last) / 1000) : 0;
+      last = now;
+      if (!testMode && live.current) {
+        if (music.restart) { music.restart = false; acc = 0; if (music.state !== 'off') startLoop(now); }
+        if (music.state === 'on') {
+          // The music's clock: step to the loop's own time since it started on music.step.
+          const behind = music.step + Math.floor((now - music.at) / DT_MS) - g.step;
+          if (g.phase === 'playing' && Math.abs(behind) > CATCH_UP) {
+            // The two have parted (the page was hidden, a long stall): start the loop again on a coming bar line.
+            stopMusic();
+            music.state = 'waiting';
+            music.from = g.step + SETTLE;
+            acc = 0;
+          } else {
+            for (let i = 0; i < behind && g.phase === 'playing'; i++) g.stepOnce();
+          }
+        }
+        if (music.state !== 'on') {
+          // The frame clock: real time in, whole steps out, a slow frame clamped.
+          acc += dtSec * 1000;
+          while (acc >= DT_MS && g.phase === 'playing') {
+            if (music.state === 'waiting' && g.step >= music.from && g.step % BAR_STEPS === 0) { startLoop(now); acc = 0; break; }
+            g.stepOnce();
+            acc -= DT_MS;
+          }
+        }
+      }
+      clock.now = now; clock.step = g.step; clock.acc = acc;
+      const beat = Math.max(0, Math.floor(g.beat));
+      if (beat !== shownBeat) { shownBeat = beat; setBeats(beat); } // the progress bar moves once a beat
+      scene.draw(g, dtSec);
+      if (!readySent) {
+        readySent = true;
+        (window as any).BeyondPlay?.ready?.(); // after the first real draw
+        // Everything heavier loads after the first frame and never blocks play.
+        void scene.loadCharacter();
+        void loadSounds({
+          perfect: '/assets/library/sfx-modern/ui/tap-bubble-1.ogg',
+          good: '/assets/library/sfx-modern/ui/tap-2.ogg',
+          miss: '/assets/library/sfx-modern/ui/error-1.ogg',
+          combo: '/assets/library/sfx-modern/flow/combo-up-1.ogg',
+          cheer: '/assets/library/sfx-modern/world/crowd-cheer-1.ogg',
+          aww: '/assets/library/sfx-modern/world/crowd-aww-1.ogg',
+          win: '/assets/library/sfx-modern/flow/win-1.ogg',
+          record: '/assets/library/sfx-modern/flow/high-score-1.ogg',
+        });
+        // Warm the loop: src/beyondplay-audio.ts keeps a music buffer under `music:<url>`, so decoding it now lets
+        // startMusic begin on the very frame the bar line comes (a cold start would land off the beat).
+        void loadSound(`music:${MUSIC}`, MUSIC);
+        // The player's best in this game, for the end card (null for a first run, or signed out).
+        request('player.stats').then((stats) => {
+          const best = stats?.best ?? null;
+          if (best !== null) bestRef.current = Math.max(best, bestRef.current ?? best);
+        }).catch(() => {});
+      }
+      raf = requestAnimationFrame(frame);
+    };
+    raf = requestAnimationFrame(frame);
+
+    return () => {
+      cancelAnimationFrame(raf);
+      clearTimeout(sayTimer);
+      canvas.removeEventListener('pointerdown', onPointerDown);
+      canvas.removeEventListener('pointerup', onPointerUp);
+      canvas.removeEventListener('pointercancel', onPointerUp);
+      window.removeEventListener('pointerdown', onFirstTouch, true);
+      window.removeEventListener('keydown', onFirstTouch, true);
+      window.removeEventListener('resize', resize);
+      unbindKeys();
+      stopMusic();
+      scene.dispose();
+    };
+  }, []);
+
+  const mult = multiplier(combo);
+  return (
+    <div style={{ position: 'fixed', inset: 0, overflow: 'hidden', touchAction: 'none' }}>
+      <canvas ref={canvasRef} style={{ display: 'block', width: '100%', height: '100%', touchAction: 'none' }} />
+      <Hud>
+        <HudRow
+          at="top"
+          left={<Stat value={score} large />}
+          center={<Stat icon="flame" value={combo} label={mult > 1 ? `x${mult}` : undefined} tone={mult > 1 ? 'lit' : 'plain'} />}
+          right={<HudButton icon={muted ? 'mute' : 'sound'} label="Sound" onPress={() => { setMuted(!muted); setMutedState(!muted); }} />}
+          wide={<Meter value={beats} max={BARS * BEATS_PER_BAR} tone="open" width={200} />}
+        />
+        <Callout text={callout} tone="lit" />
+      </Hud>
+      {over && (
+        <EndCard
+          score={over.score}
+          title={`Rank ${over.rank}`}
+          best={over.best}
+          lines={[`${over.accuracy}% accuracy`, `Best combo ${over.bestCombo}`, `${over.perfects} perfect · ${over.goods} good`]}
+          onPlayAgain={() => resetRef.current()}
+          onShare={canShare ? () => { request('share', { score: over.score }).catch(() => {}); } : undefined}
+        />
+      )}
+    </div>
+  );
+}
