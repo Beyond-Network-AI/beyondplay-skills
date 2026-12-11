@@ -7,19 +7,23 @@ import { can, onCapabilities, request } from './beyondplay-platform';
 import { EndCard, Hud, HudRow, Meter, Stat } from './beyondplay-hud';
 import { fitDesign, watchViewport } from './viewport';
 import { bindKeys } from './keys';
+import { HeroScene } from './scene'; // hero
 
-// The shell: one canvas, a HUD, an end card. It converts real time into whole
-// engine steps and draws; it never decides gameplay. Replace the drawing with
-// your game's and build what shows over it from the HUD kit (./beyondplay-hud);
-// keep the loop, the hold, the ready call, the single submit, the replay paths
-// and the test hook.
+// The shell: one canvas, the hero over it, a HUD, an end card. It converts real
+// time into whole engine steps and draws; it never decides gameplay. Replace the
+// drawing with your game's and build what shows over it from the HUD kit
+// (./beyondplay-hud); keep the loop, the hold, the ready call, the single submit,
+// the replay paths and the test hook. The hero (src/scene.ts) is the player's own
+// avatar, drawn in 3D on its own canvas; a 2D game with no hero deletes the lines
+// marked `hero`, src/scene.ts and the player.avatar entries in the config.
 const DT_MS = DT * 1000;
 
 interface Spark { x: number; y: number; vx: number; vy: number; life: number }
 
 export default function App() {
   const canvasRef = useRef<HTMLCanvasElement>(null);
-  const gameRef = useRef<TapTimingGame | null>(null);
+  const heroRef = useRef<HTMLCanvasElement>(null); // hero
+  const resetRef = useRef<() => void>(() => {});
   const [score, setScore] = useState(0);
   const [round, setRound] = useState(0);
   const [over, setOver] = useState<null | { score: number; hits: number; perfects: number }>(null);
@@ -33,6 +37,12 @@ export default function App() {
     if (!canvas) return;
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
+    // Test hook, only under ?bp_test=1. In test mode the loop draws but never
+    // steps; the checks step the engine through tick(n).
+    const testMode = new URLSearchParams(window.location.search).get('bp_test') === '1';
+    // The hero, look only: a device without WebGL plays the game without it.
+    let hero: HeroScene | null = null; // hero
+    try { hero = heroRef.current ? new HeroScene(heroRef.current, testMode) : null; } catch { hero = null; } // hero
 
     const sparks: Spark[] = [];
     let flash = 0;
@@ -42,6 +52,7 @@ export default function App() {
       onRoundChange: (r) => setRound(r),
       onHit: (_points, perfect) => {
         flash = 1;
+        hero?.event(perfect ? 'perfect' : 'hit'); // hero
         haptic(perfect ? 'success' : 'impact-light');
         for (let i = 0; i < 24; i++) {
           const a = g.cosmeticRng() * Math.PI * 2;
@@ -51,19 +62,20 @@ export default function App() {
       },
       onMiss: () => { shake = 6; haptic('warning'); },
       onGameOver: (s) => {
+        hero?.event('end'); // hero
         setOver({ score: s, hits: g.hits, perfects: g.perfects });
         challenge.submit(s);            // exactly once per run, through the kit
       },
     });
-    gameRef.current = g;
 
-    const reset = () => { setOver(null); g.reset(); };
+    const reset = () => {
+      setOver(null);
+      g.reset();
+      hero?.event('reset'); // hero
+    };
+    resetRef.current = reset;
     (window as any).BeyondPlay?.on?.('play_again', reset);
 
-    // Test hook, only under ?bp_test=1. In test mode the loop draws but never
-    // steps; the checks step the engine through tick(n).
-    const params = new URLSearchParams(window.location.search);
-    const testMode = params.get('bp_test') === '1';
     if (testMode) {
       (window as any).__bpTest = {
         tapAtStep: (step: number) => g.tapAtStep(step),
@@ -78,6 +90,7 @@ export default function App() {
           hash: g.hash,
           plan: g.rounds.map((r) => [Math.round(r.zoneStart * 1000), Math.round(r.zoneWidth * 1000), Math.round(r.speed * 10)]),
         }),
+        perf: () => hero?.perf() ?? { calls: 0, triangles: 0 }, // hero: its draw calls and triangles, for the performance check
         reset,
       };
     }
@@ -114,6 +127,7 @@ export default function App() {
       view.scale = fit.scale;
       view.offX = fit.offX;
       view.offY = fit.offY;
+      hero?.resize(v.w, v.h); // hero
     });
 
     const draw = (dtSec: number) => {
@@ -183,7 +197,12 @@ export default function App() {
         while (acc >= DT_MS) { g.stepOnce(); acc -= DT_MS; }
       }
       draw(dtSec);
-      if (!readySent) { readySent = true; (window as any).BeyondPlay?.ready?.(); } // after the first real draw
+      hero?.draw(dtSec); // hero
+      if (!readySent) {
+        readySent = true;
+        (window as any).BeyondPlay?.ready?.(); // after the first real draw
+        void hero?.loadCharacter(); // hero: the avatar loads after the first frame and never holds it
+      }
       raf = requestAnimationFrame(frame);
     };
     raf = requestAnimationFrame(frame);
@@ -193,12 +212,15 @@ export default function App() {
       canvas.removeEventListener('pointerdown', onPointerDown);
       unwatchViewport();
       unbindKeys();
+      hero?.dispose(); // hero
     };
   }, []);
 
   return (
     <div style={{ position: 'fixed', inset: 0, overflow: 'hidden', touchAction: 'none' }}>
       <canvas ref={canvasRef} style={{ display: 'block', touchAction: 'none' }} />
+      {/* hero: the player's avatar, drawn over the game; touches go through to the game's canvas */}
+      <canvas ref={heroRef} style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', pointerEvents: 'none' }} />
       <Hud>
         <HudRow
           at="top"
@@ -210,7 +232,7 @@ export default function App() {
         <EndCard
           score={over.score}
           lines={[`${over.hits} hits`, `${over.perfects} perfect`]}
-          onPlayAgain={() => { setOver(null); gameRef.current?.reset(); }}
+          onPlayAgain={() => resetRef.current()}
           // EndCard: Play again; onShare only when can('share'). A rejected request('share') is ignored.
           onShare={canShare ? () => { request('share', { score: over.score }).catch(() => {}); } : undefined}
         />
