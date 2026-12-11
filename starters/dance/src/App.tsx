@@ -63,7 +63,7 @@ export default function App() {
   const [muted, setMutedState] = useState(isMuted());
   const [callout, setCallout] = useState<string | null>(null);
   const [over, setOver] = useState<Over | null>(null);
-  // The platform's share: shown only where the host offers it.
+  // canShare is can('share'), kept current by onCapabilities; EndCard gets onShare only when it is true.
   const [canShare, setCanShare] = useState(false);
   useEffect(() => onCapabilities(() => setCanShare(can('share'))), []);
 
