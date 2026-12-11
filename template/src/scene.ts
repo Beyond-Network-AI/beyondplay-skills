@@ -10,7 +10,9 @@
 //
 // A 2D game with no hero drops it: delete this file, the hero canvas and the lines marked `hero` in src/App.tsx,
 // and the four player.avatar entries in src/beyondplay.config.ts; nothing else uses three.js.
-// A game whose hero is its own mascot or a vehicle keeps its own and says so in src/beyondplay.config.ts:
+// A character the game names (a ninja, a cat, a knight) is the player's avatar in that role: dress it, keep it.
+// Only a game about one established character of its own (a brand's mascot), or whose hero is a vehicle, keeps its
+// own and says so in src/beyondplay.config.ts:
 // defineSoloGame({ ..., hero: { kind: 'mascot', reason: 'Pip the penguin is the game' } }).
 import * as THREE from 'three';
 import { Animator } from './beyondplay-anim';
@@ -42,7 +44,8 @@ export class HeroScene {
 
   /** `test` keeps the drawing readable for the platform's checks (?bp_test=1); leave it off in play. */
   constructor(canvas: HTMLCanvasElement, test = false) {
-    this.renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true, powerPreference: 'high-performance', preserveDrawingBuffer: test });
+    // No antialiasing on a dense screen (device pixel ratio 2 or more): there it costs the most and shows the least.
+    this.renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: (window.devicePixelRatio || 1) < 2, powerPreference: 'high-performance', preserveDrawingBuffer: test });
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.setClearColor(0x000000, 0); // see-through: the 2D game shows behind the hero
     this.scene.add(new THREE.HemisphereLight(0xdfe6ff, 0x1b2140, 1.8));

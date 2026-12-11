@@ -1,10 +1,18 @@
 // The player's avatar, loaded and ready to play, for any kit the game declared (uses: ['player.avatar:<kit>'], one
 // entry per kit). Platform-owned: import it, do not edit it.
 //
-//   const me = await loadPlayerAvatar();                  // the player's look in a kit the game supports
-//   scene.add(me.character.root);
-//   const clips = await me.clips(['idle', 'walk', 'run', 'wave']);
-//   onPlayerAvatarChange((next) => swap(next));            // they saved another look and came back
+//   let asked = 0, shown = 0;                             // a ticket per look, taken when it is asked for
+//   const show = (next: LoadedAvatar, ticket: number) => {
+//     if (ticket < shown) { next.kitAvatar?.release(); return; }   // an older look that finished late
+//     swap(next); shown = ticket;                          // on in one step; release the old look's kitAvatar
+//   };
+//   onAvatarChange((a) => { if (a) { const t = ++asked; void loadAvatar(a).then((n) => show(n, t)); } });  // a new look
+//   const first = ++asked;
+//   void loadPlayerAvatar().then((me) => show(me, first));  // the player's look in a kit the game supports
+//
+// onAvatarChange comes from src/beyondplay-platform.ts. A game that only swaps looks may use
+// onPlayerAvatarChange(cb): the latest look asked for wins there, and an older one that finishes later is released,
+// never shown; the ticket above is still what keeps a slow first load from replacing a look saved while it loaded.
 //
 // It asks the host for player.avatar (the avatar rule: their main avatar where the game supports its kit, else their
 // pick in a supported kit, else the platform's pick: the pink Beyonder), loads that library character with its own
@@ -186,12 +194,22 @@ export async function loadPlayerAvatar(opts: LoadAvatarOptions = {}): Promise<Lo
 }
 
 /** Called with the player's new avatar, loaded, when they save another look while the game runs (in `kit` when
- *  given). Returns an unsubscribe function. Older hosts never call it. */
+ *  given). The latest look asked for wins: a look that finishes loading after a newer one was asked for is released
+ *  (`kitAvatar.release()`) and never passed on, and nothing is passed on once unsubscribed. Returns an unsubscribe
+ *  function. Older hosts never call it. A game's own first load (loadPlayerAvatar) is not one of its asks: take a
+ *  ticket for both, as the header shows, so a slow first load never replaces a look saved while it loaded. */
 export function onPlayerAvatarChange(cb: (next: LoadedAvatar) => void, opts: { kit?: string; lite?: boolean } = {}): () => void {
-  return onAvatarChange((avatar, params) => {
+  let asked = 0;
+  let stopped = false;
+  const stop = onAvatarChange((avatar, params) => {
     if (!avatar || (opts.kit && params?.kit && params.kit !== opts.kit)) return;
-    void loadAvatar(avatar, opts).then(cb).catch(() => undefined);
+    const ticket = ++asked;
+    void loadAvatar(avatar, opts).then((next) => {
+      if (stopped || ticket !== asked) { next.kitAvatar?.release(); return; } // superseded, or no one listening
+      cb(next);
+    }).catch(() => undefined);
   });
+  return () => { stopped = true; stop(); };
 }
 
 /** Another player in the live room, loaded: the room's player id and seat (as `match.live.players` has them). */
