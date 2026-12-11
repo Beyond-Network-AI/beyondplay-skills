@@ -6,6 +6,7 @@ import { checkBundle } from './game-bundle.js';
 import { checkConfig, checkStore } from './game-config.js';
 import { checkDisplay, normalizeDisplay } from './game-display.js';
 import { checkArt, checkAudioLicence, checkCapabilities, checkHud, checkLibraryCredits, checkPublishConfig, checkSmokeDriver, scanSource } from './game-scan.js';
+import { checkHero } from './game-hero.js';
 import { checkTemplate, resolveTemplateDir } from './game-template.js';
 import { GAME_SOURCE } from './limits.js';
 import { createReport } from './report.js';
@@ -27,6 +28,8 @@ export async function checkGame(dirArg, opts = {}) {
   checkSmokeDriver(dir, report);
   scanSource(dir, files, templateOwned, report);
   checkCapabilities(files, templateOwned, manifest, report);
+  // The hero: in a 3D game where the player controls a character, the player's own avatar (or a declared mascot or vehicle).
+  checkHero(dir, files, templateOwned, manifest, report);
   checkDisplay(manifest, files, templateOwned, report);
   // The display the hosts will read, like `uses`; the hosted check (no manifest) leaves it to the build.
   if (manifest) report.fact('display', normalizeDisplay(manifest.display));

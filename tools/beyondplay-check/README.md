@@ -66,7 +66,7 @@ Game, errors: `GAME_CONFIG_MISSING`, `GAME_CONFIG_BUILD_FAILED`, `GAME_CONFIG_IN
 Game, warnings: `GAME_TEMPLATE_FILE_DRIFT`, `GAME_TEMPLATE_UNAVAILABLE`,
 `GAME_PUBLISH_CONFIG_MISSING`, `GAME_PUBLISH_SLUG_MISMATCH`, `GAME_ART_MISSING`,
 `GAME_TEST_HOOK_UNGATED`, `GAME_SHARE_BUTTON`, `GAME_START_GATE`, `GAME_INSTRUCTION_TEXT`,
-`GAME_CAPABILITY_UNKNOWN`, `GAME_CAPABILITY_UNDECLARED`, `GAME_ITEM_IN_SIMULATION` (listing-tier errors locally),
+`GAME_CAPABILITY_UNKNOWN`, `GAME_CAPABILITY_UNDECLARED`, `GAME_ITEM_IN_SIMULATION`, `GAME_HERO_NOT_AVATAR` (listing-tier errors locally),
 `GAME_MOUSE_TOUCH_EVENTS`, `GAME_VIEWPORT_100VH`, `GAME_DIRECT_LEADERBOARD`,
 `GAME_BUNDLE_OVER_TARGET`, `GAME_AUDIO_LICENCE_MISSING`, `GAME_SMOKE_DRIVER_MISSING`.
 
@@ -78,6 +78,20 @@ Game, info: `GAME_CONFIG_SOLO`, `GAME_EXTERNAL_URL`, `GAME_WALL_CLOCK`, `GAME_DA
 `src/game.ts` is `GAME_ITEM_IN_SIMULATION`, and `GAME_ITEM_GATING` (review tier, no
 local check) is the reviewer's rule: items change how a run looks and sounds, never how
 it plays. Whether a collection slug is one the platform offers is not checked locally.
+
+`GAME_HERO_NOT_AVATAR` (`src/game-hero.js`): in a 3D game (one that imports three.js) where the player
+controls a character, the hero is the player's own avatar (`loadPlayerAvatar` or `loadAvatar`, or
+`request('player.avatar')`), with the avatar kits declared in `uses`. It fires where the game's own source
+shows a character hero and never loads the avatar: the games library's older player helpers, the COBI bull kit
+(`CobiKit.load` on a line that names no bear kit), or a library character, an avatar-kit body or a rigged GLTF
+model on a line that names the player (`player`, `hero`, `me`; never `players`), or in a class named `Player` or
+`Hero`. It also fires when the avatar loads but no `player.avatar:<kit>` is declared, and for a hero declaration
+with no reason or an unknown kind. Fewer than the four kits is an info line on the same code. A game whose hero
+is its own mascot or a vehicle declares it (`hero: { kind: 'mascot' | 'vehicle', reason }` on `defineSoloGame`, or
+`declareHero()`), read from the manifest or, under `skipConfig`, from the config's text with comments removed; the
+report records it as the fact `hero`. The scan is conservative: platform-owned files, comments, enemies, other
+characters and crowds never count, a scene's own `loadCharacter()` method is not the library's, and a hero it
+cannot see (one built from shapes) is not flagged.
 
 Display (`defineDisplay` in the config, read from the manifest it produces; skipped when the
 config does not build and under the hosted `skipConfig`), errors: `DISPLAY_ORIENTATION_INVALID`,
