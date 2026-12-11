@@ -16,6 +16,13 @@ What changed in the kit, newest first.
   avatar, an avatar loaded with no kit declared, or a malformed hero declaration; an info line for fewer than the
   four kits; the concept rule `own_hero`. Enemies, other characters, crowds and 2D games never count.
 - The skill and the contract (section 5c, "The hero") say so, and show the `onAvatarChange` pattern.
+- After review: the scan reads source as code (comments blanked, strings known, wrapped calls whole), counts the
+  avatar only as imported from `src/beyondplay-avatar.ts`, reads the player where a call is assigned, notes an
+  untied COBI kit instead of refusing it, reads a const or an unusual reason in the declaration, and sees React
+  Three Fiber. A declaration shows the reviewer its kind and reason (`GAME_HERO_DECLARED`). A named character is
+  the player's avatar in the role; `mascot` is only for a game about one established character of its own.
+  `onPlayerAvatarChange` lets the latest look asked for win and releases older ones. The template's hero renderer
+  skips antialiasing at a device pixel ratio of 2 or more.
 
 ## 14 November 2026: characters and moves from the library
 

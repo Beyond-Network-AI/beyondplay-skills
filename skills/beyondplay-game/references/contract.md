@@ -22,7 +22,7 @@ After `npm run new-game -- <slug> "Display Name"`:
 | `src/cobi-kit.ts` | platform | `CobiKit`: builds the shared bull from the kit on the asset host (section 9). Import it; do not edit it. |
 | `src/beyondplay-anim.ts` | platform | `loadClips`, `Animator`: clip packs for the shared bull kit and cross-faded animation states (section 5c). Import it; do not edit it. |
 | `src/beyondplay-characters.ts` | platform | `loadCharacter`, `loadClip`, `clipsFor`, `loadDance`: the library's rigged characters and their moves, from the asset host (section 5c). Import it; do not edit it. |
-| `src/beyondplay-avatar.ts` | platform | `loadPlayerAvatar`, `onPlayerAvatarChange`, `loadAvatar`, `DEFAULT_AVATAR`: the player's avatar in any kit the game declared, loaded with its moves; `loadRoomAvatars`, `loadOpponentAvatar`: the other players' (section 5c), with `crowd: true` each in one draw call. Import it; do not edit it. |
+| `src/beyondplay-avatar.ts` | platform | `loadPlayerAvatar`, `loadAvatar`, `DEFAULT_AVATAR`: the player's avatar in any kit the game declared, loaded with its moves; a look saved mid-game arrives on `onAvatarChange` (`src/beyondplay-platform.ts`), loaded with `loadAvatar` under a ticket per look (section 5c, The hero); `onPlayerAvatarChange` does the load for a game that only swaps looks (the latest look asked for wins, an older one is released); `loadRoomAvatars`, `loadOpponentAvatar`: the other players' (section 5c), with `crowd: true` each in one draw call. Import it; do not edit it. |
 | `src/avatar-kit.ts` | platform | `AvatarKit`, `Avatar`: every BeyondPlay avatar (the two Beyonders, the ape, the platform bull and bear) in its own whole looks (the Beyonders by colour only), and a holder's COBI bull as minted with its collection's wearables, on one skeleton with shared moves and four attachment points (section 5c). Synced from the games repository; import it, do not edit it. |
 | `src/crowd-copy.ts` | platform | `crowdCopyOf(root)`: an avatar drawn in ONE draw call, its parts merged into one mesh and one material on the same bones (section 5c). Used by `loadRoomAvatars({ crowd: true })`. Synced from the games repository; import it, do not edit it. |
 | `src/beyondplay-save.ts` | platform | `loadSave`, `writeSave`, `flushSave`: progress that follows the player (section 5e). Import it; do not edit it. |
@@ -454,11 +454,17 @@ const ticket = ++asked;
 loadPlayerAvatar({ fallback: LOCAL }).then((me) => show(me, ticket)).catch(() => {}); // the stand-in stays
 ```
 
-- A hero that is the game's own mascot (the penguin the game is about) or a vehicle (a bike, a board, a
-  ship) keeps its own and says so in the config, with a reason of at most 140 characters:
+- A character the creator names (a ninja, a cat, a knight, a robot) is not a mascot: the player's
+  avatar plays that role, with a costume, props and a name if the game likes. `kind: 'mascot'` is only
+  for a game about one specific established character of its own (a brand's mascot, like the penguin or
+  the fox), or when the creator insists the hero must not be the player's avatar; `kind: 'vehicle'` only
+  when the player controls a vehicle (a bike, a board, a ship), not a character. Either keeps its own
+  hero and says so in the config, with a reason of at most 140 characters:
   `defineSoloGame({ ..., hero: { kind: 'mascot', reason: 'Pip the penguin is the game' } })` (or
-  `kind: 'vehicle'`; `declareHero({ kind, reason })` in a config with no `defineSoloGame`). The manifest carries it as `hero`, and
-  the reviewer reads the reason. A 3D game whose hero is a character but not the player's avatar, and
+  `kind: 'vehicle'`; `declareHero({ kind, reason })` in a config with no `defineSoloGame`). Write it as a
+  literal (a const is read too). The manifest carries it as `hero`, and the checks show the reviewer its
+  kind and reason (`GAME_HERO_DECLARED`, an info line). This config `hero` is not the listing art's hero:
+  the creator MCP's `set_game_hero` picks the picture on the game's card, a different thing. A 3D game whose hero is a character but not the player's avatar, and
   that declares no such hero, is refused at listing (`GAME_HERO_NOT_AVATAR`); so is one that loads the
   avatar but declares no avatar kit. The check looks at the hero only: enemies, other characters and
   crowds are the game's own, and a 2D game is never looked at.
@@ -521,7 +527,7 @@ const anim = new Animator(ape.root, clips, {
 });
 // the player's own avatar, in any kit the game declared (uses: ['player.avatar:beyonder', 'player.avatar:bull', ...]):
 //   const me = await loadPlayerAvatar();  scene.add(me.character.root);  const myClips = await me.clips(['idle', 'walk']);
-//   onAvatarChange((a) => { if (a) void loadAvatar(a).then(swap); });  // a ticket per look: section 5c, The hero
+//   onAvatarChange((a) => { if (a) void loadAvatar(a).then(swap); });  // take a ticket per look: section 5c, The hero
 // the kit bull plays the bull's moves the same way:
 const bullClips = await clipsFor({ id: 'bull', root: bull.root }, ['idle', 'sit', 'wave']);
 ```
