@@ -385,7 +385,7 @@ function MoveKeys({ keys }: { keys: 'wasd' | 'arrows' }) {
 // ---------------------------------------------------------------- end card
 /**
  * The end of a run: the score, a best if there is one, up to three short lines, then
- * Play again. Pass `onShare` only where the platform offers its share (can('share')).
+ * Play again. Pass `onShare` only when can('share') is true.
  * Pass `lowerIsBetter` when fewer wins (moves, seconds, strokes), as the challenge declares it,
  * so "New best" shows for a lower score.
  */

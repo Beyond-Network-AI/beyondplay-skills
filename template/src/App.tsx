@@ -23,8 +23,8 @@ export default function App() {
   const [score, setScore] = useState(0);
   const [round, setRound] = useState(0);
   const [over, setOver] = useState<null | { score: number; hits: number; perfects: number }>(null);
-  // The platform's share: shown only where the host offers it (the feed, the game page);
-  // the host opens its own sheet with the game's card. Never a card or a link of our own.
+  // canShare is can('share'), kept current by onCapabilities; EndCard gets onShare only when it is true.
+  // Share only through request('share'): never a share card or a link of the game's own.
   const [canShare, setCanShare] = useState(false);
   useEffect(() => onCapabilities(() => setCanShare(can('share'))), []);
 
@@ -211,7 +211,7 @@ export default function App() {
           score={over.score}
           lines={[`${over.hits} hits`, `${over.perfects} perfect`]}
           onPlayAgain={() => { setOver(null); gameRef.current?.reset(); }}
-          // The platform's share, only where the host offers it; dismissed or not offered is not an error.
+          // EndCard: Play again; onShare only when can('share'). A rejected request('share') is ignored.
           onShare={canShare ? () => { request('share', { score: over.score }).catch(() => {}); } : undefined}
         />
       )}
