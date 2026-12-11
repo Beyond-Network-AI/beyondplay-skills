@@ -6,7 +6,7 @@ import { cpSync, existsSync, readdirSync, readFileSync, rmSync, writeFileSync } 
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { checkGame } from '../src/game.js';
-import { declaredHero, findCharacterHero, heroProblem, withoutComments } from '../src/game-hero.js';
+import { THREE_IMPORT, declaredHero, findAvatarLoad, findCharacterHero, heroInConfig, heroProblem, scanSource, withoutComments } from '../src/game-hero.js';
 import { checkConcept, ruleFor } from '../src/rules.js';
 import { REPO, TEMPLATE, copyGame, issue, tmp, write } from './helpers.js';
 
@@ -59,6 +59,22 @@ describe('GAME_HERO_NOT_AVATAR: the rule', () => {
     expect(v.instead).toContain('hero: {');
     expect(checkConcept({ description: 'a puzzle about stacking blocks' }).verdicts.some((x) => x.feature === 'own_hero')).toBe(false);
   });
+
+  it('says a character the creator names is the player\'s avatar in the role, never a mascot (A5)', () => {
+    const v = checkConcept({ description: 'A 3D runner where you play as a ninja' }).verdicts.find((x) => x.feature === 'own_hero');
+    expect(v).toMatchObject({ allowed: 'conditional', code: CODE });
+    for (const word of ['ninja', 'costume', 'established', 'insists', 'vehicle']) expect(`${v.verdict} ${v.instead}`).toContain(word);
+    expect(checkConcept({ description: 'you ride a bike through the city' }).verdicts.some((x) => x.feature === 'own_hero')).toBe(true);
+  });
+
+  it('never reads a board game as a vehicle hero (K9)', () => {
+    expect(checkConcept({ description: 'A 2D game where the player controls the board and swaps gems' }).verdicts.some((x) => x.feature === 'own_hero')).toBe(false);
+    expect(checkConcept({ description: 'you ride a skateboard down the hill' }).verdicts.some((x) => x.feature === 'own_hero')).toBe(true);
+  });
+
+  it('pins the declaration note for the reviewer (GAME_HERO_DECLARED) at review tier', () => {
+    expect(ruleFor('GAME_HERO_DECLARED')).toMatchObject({ tier: 'review' });
+  });
 });
 
 describe('GAME_HERO_NOT_AVATAR: what passes', () => {
@@ -69,6 +85,7 @@ describe('GAME_HERO_NOT_AVATAR: what passes', () => {
     const hosted = await run(TEMPLATE, { skipConfig: true });
     expect(heroIssues(hosted)).toEqual([]);
     expect(hosted.facts.hero).toBeUndefined(); // the commented example in the config is not a declaration
+    expect(issue(hosted, 'GAME_HERO_DECLARED')).toBeUndefined();
   });
 
   const starters = existsSync(STARTERS) ? readdirSync(STARTERS).filter((n) => existsSync(join(STARTERS, n, 'starter.json'))) : [];
@@ -87,6 +104,12 @@ describe('GAME_HERO_NOT_AVATAR: what passes', () => {
       const report = await run(dir, opts);
       expect(heroIssues(report)).toEqual([]);
       expect(report.facts.hero).toEqual({ kind: 'mascot', reason: 'Pip the penguin is the game' });
+      // The reviewer sees the declaration, its kind and its reason, as an info line (A6).
+      const note = issue(report, 'GAME_HERO_DECLARED');
+      expect(note).toMatchObject({ severity: 'info', path: 'src/beyondplay.config.ts' });
+      expect(note.message).toContain("kind: 'mascot'");
+      expect(note.message).toContain('Pip the penguin is the game');
+      expect(report.ok).toBe(true);
     }
   });
 
@@ -137,7 +160,8 @@ describe('GAME_HERO_NOT_AVATAR: what passes', () => {
 describe('GAME_HERO_NOT_AVATAR: what is flagged', () => {
   const cases = [
     ['a library character as the player', "import { loadCharacter } from './beyondplay-characters';\nexport async function load(self: { hero: unknown }) {\n  self.hero = await loadCharacter('ape');\n}", 'loadCharacter', 4],
-    ['the COBI bull kit', "import { CobiKit } from './cobi-kit';\nexport const kit = () => CobiKit.load('https://assets.beyondplay.xyz/cobi/kit/v2/phone/', { tokens: false });", 'COBI bull kit', 3],
+    ['the COBI bull kit as the player', "import { CobiKit } from './cobi-kit';\nexport async function load(self: { player: unknown }) {\n  self.player = await CobiKit.load('https://assets.beyondplay.xyz/cobi/kit/v2/phone/', { tokens: false });\n}", 'COBI bull kit', 4],
+    ['the COBI bull kit beside the player\'s items', "import { CobiKit } from './cobi-kit';\nimport { request } from './beyondplay-platform';\nexport const kit = () => CobiKit.load('/bulls/', { tokens: false });\nexport const mine = () => request('player.items', { collection: 'cobi' });", 'COBI bull kit', 4],
     ["the games library's player-bull helper", "import { askOwnBull } from '../../../library/characters/player-bull';\nexport const own = askOwnBull;", 'player-bull', 2],
     ['a rigged model loaded as the player', "import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';\nconst loader = new GLTFLoader();\nexport const mixer = new THREE.AnimationMixer(new THREE.Object3D());\nexport const load = (playerUrl: string) => loader.load(playerUrl, () => {});", 'rigged model', 5],
     ['an avatar-kit body built for the player', "import { AvatarKit } from './avatar-kit';\nexport async function load() {\n  const kit = await AvatarKit.load();\n  const hero = await kit.build({ body: 'bull', look: 'classic' });\n  return hero;\n}", 'avatar-kit body', 5],
@@ -179,7 +203,7 @@ describe('GAME_HERO_NOT_AVATAR: what is flagged', () => {
   it('flags a hero declaration with no reason or a kind it does not know, and does not take it as an opt-out', async () => {
     for (const hero of ["{ kind: 'mascot', reason: '' }", "{ kind: 'pet', reason: 'a cat' }"]) {
       const dir = game();
-      ownScene(dir, "import { CobiKit } from './cobi-kit';\nexport const kit = () => CobiKit.load('/bulls/');");
+      ownScene(dir, "import { CobiKit } from './cobi-kit';\nexport async function load(self: { hero: unknown }) {\n  self.hero = await CobiKit.load('/bulls/');\n}");
       config(dir, { uses: ['share'], hero });
       for (const opts of [{}, { skipConfig: true }]) {
         const found = heroIssues(await run(dir, opts));
@@ -196,7 +220,11 @@ describe('GAME_HERO_NOT_AVATAR: the pieces', () => {
     expect(declaredHero(null, withoutComments(text))).toEqual({ kind: 'vehicle', reason: "You ride the bull's bike" });
     expect(declaredHero(null, withoutComments("declareHero({ kind: 'mascot', reason: 'Fox' });"))).toEqual({ kind: 'mascot', reason: 'Fox' });
     expect(declaredHero(null, withoutComments("// declareHero({ kind: 'mascot', reason: 'Fox' });"))).toBeNull();
-    expect(declaredHero({ playerMode: 'single' }, 'hero: { kind: "mascot", reason: "x" }')).toBeNull(); // the manifest wins
+    // The manifest wins when it carries a hero; one that does not (a kit that drops the field, as the hosted build's
+    // older kit does) leaves the config's own text to say it.
+    expect(declaredHero({ hero: { kind: 'vehicle', reason: 'm' } }, 'hero: { kind: "mascot", reason: "x" }')).toEqual({ kind: 'vehicle', reason: 'm' });
+    expect(declaredHero({ playerMode: 'single' }, 'hero: { kind: "mascot", reason: "x" }')).toEqual({ kind: 'mascot', reason: 'x' });
+    expect(declaredHero({ playerMode: 'single' }, '')).toBeNull();
   });
 
   it('holds the declaration to a known kind and a short reason', () => {
@@ -217,5 +245,199 @@ describe('GAME_HERO_NOT_AVATAR: the pieces', () => {
     const rigged = "import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';\nconst mixer = new THREE.AnimationMixer(root);\n";
     expect(find(`${rigged}export class Player {\n  load() { return new GLTFLoader().loadAsync('/bull.glb'); }\n}`)).toMatchObject({ line: 3 });
     expect(find(`${rigged}export class HeroScene {\n  load() { return new GLTFLoader().loadAsync('/zombie.glb'); }\n}`)).toBeNull();
+  });
+});
+
+// Fable round 1: each case the review reproduced, as a test.
+describe('GAME_HERO_NOT_AVATAR: comments and strings are never code (K1)', () => {
+  const find = (text) => findCharacterHero([{ rel: 'src/a.ts', text }]);
+
+  it('blanks comments, keeps lines, and knows where strings are', () => {
+    const text = "const a = 1; /* one\n two */ const b = '// not a comment';\nconst c = `x ${loadCharacter('ape')} y`; // gone\n";
+    const { code, inString } = scanSource(text);
+    expect(code.split('\n')).toHaveLength(text.split('\n').length);
+    expect(code).not.toContain('one');
+    expect(code).not.toContain('gone');
+    expect(code).toContain("'// not a comment'");
+    expect(inString[code.indexOf('// not')]).toBe(1);
+    expect(inString[code.indexOf('loadCharacter')]).toBe(0); // a template's ${} is code
+    expect(inString[code.indexOf(' y`')]).toBe(1);
+  });
+
+  it('never flags a line inside a block comment', () => {
+    expect(find("/*\n  old: const player = loadCharacter('ape')\n*/\nexport const x = 1;")).toBeNull();
+  });
+
+  it('flags a private field as the player: # is not a comment', () => {
+    expect(find("class Game {\n  #player = loadCharacter('knight');\n}")).toMatchObject({ line: 2 });
+  });
+
+  it('never takes a loader named in a comment or a string as the avatar loaded', async () => {
+    for (const body of [
+      "import { playerApe } from './apes';\nexport const a = playerApe(); /* loadPlayerAvatar() */",
+      "import { playerApe } from './apes';\nexport const a = playerApe();\nexport const hint = 'loadAvatar(' + \"loadPlayerAvatar()\";",
+    ]) {
+      const dir = game();
+      ownScene(dir, body);
+      config(dir, { uses: ['share', 'player.avatar:ape'] });
+      for (const opts of [{}, { skipConfig: true }]) {
+        const found = issue(await run(dir, opts), CODE);
+        expect(found).toMatchObject({ severity: 'error', path: 'src/scene.ts', line: 3 });
+        expect(found.message).toContain('older player helper');
+      }
+    }
+  });
+});
+
+describe('GAME_HERO_NOT_AVATAR: the avatar loaded is the avatar kit (K2)', () => {
+  it("does not take a game's own loadAvatar(url) as the player's avatar", async () => {
+    const dir = game();
+    ownScene(dir, "export function loadAvatar(url: string) { return new THREE.TextureLoader().load(url); }\nexport const picture = loadAvatar('/profile.png');");
+    config(dir, { uses: ['share'] });
+    const report = await run(dir);
+    expect(heroIssues(report)).toEqual([]); // not "loads the player's avatar but declares no avatar kit"
+    expect(findAvatarLoad([{ rel: 'src/scene.ts', text: "function loadAvatar(u) {}\nloadAvatar('/p.png');" }])).toBeNull();
+  });
+
+  it("does not let a shop-window stand (loadAvatar(card.avatar)) clear an older player helper", async () => {
+    const dir = game();
+    ownScene(dir, [
+      "import { askOwnBull } from '../../../library/characters/player-bull';",
+      "import { loadAvatar, loadLooks } from './beyondplay-avatar';",
+      'export const own = askOwnBull;',
+      'export async function stand() { const looks = await loadLooks(); if (looks?.locked[0]) return loadAvatar(looks.locked[0].avatar); return null; }',
+    ].join('\n'));
+    config(dir, { uses: ['share', 'player.avatar:bull'] });
+    expect(issue(await run(dir), CODE)).toMatchObject({ severity: 'error', line: 2 });
+  });
+
+  it('reads the loader under an alias, a namespace or a dynamic import, and loadAvatar with the look onAvatarChange brings', () => {
+    const at = (text) => findAvatarLoad([{ rel: 'src/a.ts', text }]);
+    expect(at("import { loadPlayerAvatar as mine } from './beyondplay-avatar';\nconst me = await mine();")).toEqual({ rel: 'src/a.ts', line: 2 });
+    expect(at("import * as bp from '../beyondplay-avatar.ts';\n\nconst me = await bp.loadPlayerAvatar();")).toMatchObject({ line: 3 });
+    expect(at("const { loadPlayerAvatar } = await import('./beyondplay-avatar');\nawait loadPlayerAvatar();")).toMatchObject({ line: 2 });
+    expect(at("import type { LoadedAvatar } from './beyondplay-avatar';\nconst loadPlayerAvatar = () => null;\nloadPlayerAvatar();")).toBeNull();
+    expect(at("request('player.avatar', { format: 1 });")).toMatchObject({ line: 1 });
+    const swap = "import { loadAvatar } from './beyondplay-avatar';\nimport { onAvatarChange } from './beyondplay-platform';\nonAvatarChange((a) => { if (a) void loadAvatar(a); });";
+    expect(at(swap)).toMatchObject({ line: 3 });
+    expect(at("import { loadAvatar } from './beyondplay-avatar';\nloadAvatar(card.avatar);")).toBeNull(); // a stand, no look asked for
+  });
+});
+
+describe('GAME_HERO_NOT_AVATAR: the declaration as the hosted check reads it (K3)', () => {
+  const hosted = async (dir) => run(dir, { skipConfig: true });
+  const declares = async (configText, body = "import { CobiKit } from './cobi-kit';\nexport async function load(self: { hero: unknown }) {\n  self.hero = await CobiKit.load('/bulls/');\n}") => {
+    const dir = game();
+    ownScene(dir, body);
+    const abs = join(dir, 'src/beyondplay.config.ts');
+    writeFileSync(abs, configText(readFileSync(abs, 'utf8')));
+    return dir;
+  };
+  const swapGame = (extra, before = '') => (text) => text.replace(/^export const game = defineSoloGame\(\{[\s\S]*?\}\);/m, `${before}export const game = defineSoloGame({\n  challenge,\n  uses: ['share'],\n  ${extra}\n});`);
+
+  it.each([
+    ['a const', swapGame('hero: HERO,', "const HERO = { kind: 'mascot', reason: 'Pip the penguin is the game' } as const;\n"), { kind: 'mascot', reason: 'Pip the penguin is the game' }],
+    ['a reason with //', swapGame("hero: { kind: 'vehicle', reason: 'fast // furious penguin' },"), { kind: 'vehicle', reason: 'fast // furious penguin' }],
+    ['a reason with braces', swapGame("hero: { kind: 'mascot', reason: 'Pip {the penguin} is the game' },"), { kind: 'mascot', reason: 'Pip {the penguin} is the game' }],
+    ['kind from a const', swapGame("hero: { kind: KIND, reason: 'You ride the bike' },", "const KIND = 'vehicle';\n"), { kind: 'vehicle', reason: 'You ride the bike' }],
+    ['a shorthand hero', swapGame('hero,', "const hero = { kind: 'mascot' as const, reason: 'Fox is the game' };\n"), { kind: 'mascot', reason: 'Fox is the game' }],
+  ])('reads %s the same evaluated and hosted', async (_name, edit, want) => {
+    const dir = await declares(edit);
+    for (const report of [await run(dir), await hosted(dir)]) {
+      expect(heroIssues(report)).toEqual([]);
+      expect(report.facts.hero).toEqual(want);
+      expect(issue(report, 'GAME_HERO_DECLARED').message).toContain(want.reason);
+    }
+  });
+
+  it('never takes a hero declaration inside a string as an opt-out', async () => {
+    const dir = await declares(swapGame("hero: undefined,", "export const note = \"hero: { kind: 'mascot', reason: 'x' }\";\n"));
+    expect(heroInConfig("export const note = \"hero: { kind: 'mascot', reason: 'x' }\";")).toBeNull();
+    const found = heroIssues(await hosted(dir));
+    expect(found.some((i) => i.severity === 'error' && i.path === 'src/scene.ts')).toBe(true);
+  });
+
+  it('asks for a literal when a declaration is there but cannot be read, rather than calling it absent', async () => {
+    expect(heroInConfig("defineSoloGame({ hero: makeHero() });")).toEqual({ unreadable: ['hero'] });
+    expect(heroInConfig("defineSoloGame({ hero: { kind: pick(), reason: 'x' } });")).toEqual({ reason: 'x', unreadable: ['kind'] });
+    expect(heroProblem({ unreadable: ['hero'] })).toMatch(/literal/);
+    const dir = await declares(swapGame('hero: makeHero(),', "function makeHero() { return { kind: 'mascot' as const, reason: 'Pip' }; }\n"));
+    const found = heroIssues(await hosted(dir));
+    expect(found[0]).toMatchObject({ severity: 'error', path: 'src/beyondplay.config.ts' });
+    expect(found[0].message).toContain('literal');
+  });
+
+  it('never reads a type annotation or a declareHero import as a declaration', () => {
+    expect(heroInConfig("import { declareHero, type HeroDecl } from './beyondplay-kit';\nconst hero: HeroDecl | null = null;")).toBeNull();
+    expect(heroInConfig("declareHero({ kind: 'vehicle', reason: 'You ride the bike' });")).toEqual({ kind: 'vehicle', reason: 'You ride the bike' });
+  });
+});
+
+describe('GAME_HERO_NOT_AVATAR: the COBI bull kit (K4)', () => {
+  it('notes a COBI kit it cannot tie to the player for the reviewer, without blocking', async () => {
+    const dir = game();
+    ownScene(dir, "import { CobiKit } from './cobi-kit';\nexport async function crowd() {\n  const crowdKit = await CobiKit.load('/bulls/', { tokens: false });\n  return crowdKit;\n}");
+    config(dir, { uses: ['share'] });
+    for (const opts of [{}, { skipConfig: true }]) {
+      const report = await run(dir, opts);
+      expect(heroIssues(report)).toEqual([expect.objectContaining({ severity: 'info', path: 'src/scene.ts', line: 4 })]);
+      expect(report.ok).toBe(true);
+    }
+  });
+
+  it('never notes a bear kit', async () => {
+    const dir = game();
+    ownScene(dir, "import { CobiKit } from './cobi-kit';\nconst BEAR_KIT = '/barbearian/kit/';\nexport const foes = () => CobiKit.load(BEAR_KIT);\nexport const more = async () => { const bears = await CobiKit.load(\n  '/kit/', { tokens: false },\n); return bears; };");
+    config(dir, { uses: ['share'] });
+    expect(heroIssues(await run(dir))).toEqual([]);
+  });
+});
+
+describe('GAME_HERO_NOT_AVATAR: the player named where it is assigned (K6)', () => {
+  const find = (text) => findCharacterHero([{ rel: 'src/a.ts', text }]);
+
+  it('reads the name left of the =, not the rest of the line', () => {
+    expect(find("const foe = await loadCharacter('orc'); foe.target = player;")).toBeNull();
+    expect(find("const foe = spawn(loadCharacter('orc'), player);")).toBeNull();
+    expect(find("guide.follow(player, loadCharacter('ape'));")).toBeNull();
+    expect(find("this.player ??= await loadCharacter('ape');")).toMatchObject({ line: 1 });
+    expect(find("const roster = { player: await loadCharacter('ape') };")).toMatchObject({ line: 1 });
+    expect(find("const guide: PlayerLike = await loadCharacter('ape');")).toBeNull(); // the type is not the name
+    expect(find("if (ready) { setup(); }\nconst knight = await loadCharacter('knight');\nplayer.lookAt(knight);")).toBeNull();
+  });
+
+  it('reads a call a formatter wrapped over several lines', () => {
+    expect(find("export async function load(self: { player: unknown }) {\n  self.player = await loadCharacter(\n    'knight',\n  );\n}")).toMatchObject({ line: 2 });
+    expect(find("const hero =\n  await loadCharacter('knight');")).toMatchObject({ line: 2 });
+  });
+
+  it("never takes an avatar-kit guide who looks at me as the player", () => {
+    const kit = "import { AvatarKit } from './avatar-kit';\nconst avatars = await AvatarKit.load();\n";
+    expect(find(`${kit}const guide = await avatars.build({ body: 'ape', look: 'classic' }); guide.lookAt(me);`)).toBeNull();
+    expect(find(`${kit}const me = await avatars.build({\n  body: 'ape',\n  look: 'classic',\n});`)).toMatchObject({ line: 3 });
+  });
+});
+
+describe('GAME_HERO_NOT_AVATAR: what reads as 3D (K7)', () => {
+  it('sees React Three Fiber and three.js subpaths imported dynamically, the same test as the in-app default', () => {
+    for (const line of ["import { Canvas } from '@react-three/fiber';", "const { GLTFLoader } = await import('three/examples/jsm/loaders/GLTFLoader.js');", "import * as THREE from 'three';", "const T = require('three');"]) expect(THREE_IMPORT.test(line)).toBe(true);
+    for (const line of ["import { three } from './three-ish';", "const s = 'three';"]) expect(THREE_IMPORT.test(line)).toBe(false);
+  });
+
+  it('looks at a React Three Fiber game', async () => {
+    const dir = game();
+    rmSync(join(dir, 'src/scene.ts'));
+    write(join(dir, 'src/world.tsx'), "import { Canvas } from '@react-three/fiber';\nimport { askOwnBull } from '../../../library/characters/player-bull';\nexport const World = () => null;\nexport const own = askOwnBull;\n");
+    const app = join(dir, 'src/App.tsx');
+    writeFileSync(app, readFileSync(app, 'utf8').split('\n').filter((l) => !/hero/i.test(l)).join('\n'));
+    config(dir, { uses: ['share'] });
+    expect(issue(await run(dir), CODE)).toMatchObject({ severity: 'error', path: 'src/world.tsx', line: 2 });
+  });
+});
+
+describe("the template's hero renderer (K8)", () => {
+  it('turns antialiasing off on a dense screen, where it costs the most and shows the least', () => {
+    const scene = readFileSync(join(TEMPLATE, 'src/scene.ts'), 'utf8');
+    expect(scene).toMatch(/antialias:\s*\(window\.devicePixelRatio \|\| 1\) < 2/);
   });
 });

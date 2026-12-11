@@ -79,19 +79,28 @@ Game, info: `GAME_CONFIG_SOLO`, `GAME_EXTERNAL_URL`, `GAME_WALL_CLOCK`, `GAME_DA
 local check) is the reviewer's rule: items change how a run looks and sounds, never how
 it plays. Whether a collection slug is one the platform offers is not checked locally.
 
-`GAME_HERO_NOT_AVATAR` (`src/game-hero.js`): in a 3D game (one that imports three.js) where the player
-controls a character, the hero is the player's own avatar (`loadPlayerAvatar` or `loadAvatar`, or
-`request('player.avatar')`), with the avatar kits declared in `uses`. It fires where the game's own source
-shows a character hero and never loads the avatar: the games library's older player helpers, the COBI bull kit
-(`CobiKit.load` on a line that names no bear kit), or a library character, an avatar-kit body or a rigged GLTF
-model on a line that names the player (`player`, `hero`, `me`; never `players`), or in a class named `Player` or
-`Hero`. It also fires when the avatar loads but no `player.avatar:<kit>` is declared, and for a hero declaration
-with no reason or an unknown kind. Fewer than the four kits is an info line on the same code. A game whose hero
-is its own mascot or a vehicle declares it (`hero: { kind: 'mascot' | 'vehicle', reason }` on `defineSoloGame`, or
-`declareHero()`), read from the manifest or, under `skipConfig`, from the config's text with comments removed; the
-report records it as the fact `hero`. The scan is conservative: platform-owned files, comments, enemies, other
-characters and crowds never count, a scene's own `loadCharacter()` method is not the library's, and a hero it
-cannot see (one built from shapes) is not flagged.
+`GAME_HERO_NOT_AVATAR` (`src/game-hero.js`): in a 3D game (one that imports three.js or React Three Fiber,
+statically, dynamically or by `require`) where the player controls a character, the hero is the player's own
+avatar, with the avatar kits declared in `uses`. The avatar counts as loaded where `loadPlayerAvatar` is called
+as imported from `src/beyondplay-avatar.ts` (an alias, a namespace or a dynamic import too), where
+`request('player.avatar')` is asked, or where that file's `loadAvatar` loads the look `onAvatarChange` brings; a
+function of the game's own with the same name, or a shop-window stand alone, does not. It fires where the game's
+own source shows a character hero and never loads the avatar: the games library's older player helpers, the COBI
+bull kit (`CobiKit.load`, no bear kit named) assigned to the player or in a file that asks for the player's items,
+or a library character, an avatar-kit body or a rigged GLTF model assigned to the player (the name left of the
+`=`, or the property name: `player`, `hero`, `me`; never `players` or `heroes`; a rigged load also when its first
+argument names them), or in a class named `Player` or `Hero`. A COBI kit it cannot tie to the player is an info
+line for the reviewer (enemies and crowds are fine). It also fires when the avatar loads but no
+`player.avatar:<kit>` is declared, and for a hero declaration with no reason, an unknown kind, or one not written
+as a literal it can read. Fewer than the four kits is an info line on the same code. A game about one established
+character of its own, or whose hero is a vehicle, declares it (`hero: { kind: 'mascot' | 'vehicle', reason }` on
+`defineSoloGame`, or `declareHero()`), read from the manifest or, when the manifest carries none (the hosted
+`skipConfig`, or a kit that drops it), from the config's text; the report records it as the fact `hero` and as
+the info line `GAME_HERO_DECLARED` (review tier), with its kind and reason. The source is read as code: comments
+are blanked and string literals known, so neither is ever taken for a call or a declaration, a call wrapped over
+several lines is read whole, and a const is resolved. The scan is conservative: platform-owned files, enemies,
+other characters and crowds never count, a scene's own `loadCharacter()` method is not the library's, and a hero
+it cannot see (one built from shapes) is not flagged.
 
 Display (`defineDisplay` in the config, read from the manifest it produces; skipped when the
 config does not build and under the hosted `skipConfig`), errors: `DISPLAY_ORIENTATION_INVALID`,
