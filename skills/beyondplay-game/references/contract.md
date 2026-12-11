@@ -14,15 +14,15 @@ After `npm run new-game -- <slug> "Display Name"`:
 |---|---|---|
 | `index.html` | platform | Seed bootstrap, capability bridge and touch guard. Only `<title>` may change. |
 | `src/main.tsx` | platform | `window.BeyondPlay` shell, parent auth listener, WebKit image hardening, React mount of `./App`. |
-| `src/beyondplay-kit.ts` | platform | `defineChallenge`, `defineSoloGame`, `declareUses`, `defineDisplay`, `DEFAULT_DISPLAY`, `getMatch`, `onMatchResult`, `buildManifest`. |
-| `src/beyondplay-platform.ts` | platform | `request`, `capabilities`, `can`, `onCapabilities`: the platform capabilities (section 9). Import it; do not edit it. |
+| `src/beyondplay-kit.ts` | platform | `defineChallenge`, `defineSoloGame`, `declareUses`, `declareHero`, `defineDisplay`, `DEFAULT_DISPLAY`, `getMatch`, `onMatchResult`, `buildManifest`. |
+| `src/beyondplay-platform.ts` | platform | `request`, `capabilities`, `can`, `onCapabilities`, `onAvatarChange`: the platform capabilities (section 9). Import it; do not edit it. |
 | `src/haptics.ts` | platform | `haptic(kind)` helper. Import it; do not edit it (an edited copy is scanned as the game's own code). |
 | `src/beyondplay-audio.ts` | platform | `loadSound`, `play`, `startMusic`, `setMuted`: sound effects and a music loop (section 5a). Import it; do not edit it. |
 | `src/beyondplay-hud.tsx` | platform | `Hud`, `HudRow`, `Stat`, `Timer`, `Hearts`, `Meter`, `Callout`, `HudButton`, `Stick`, `EndCard`, `setHudTheme`: what shows over the play (section 5b). Import it; do not edit it. |
 | `src/cobi-kit.ts` | platform | `CobiKit`: builds the shared bull from the kit on the asset host (section 9). Import it; do not edit it. |
 | `src/beyondplay-anim.ts` | platform | `loadClips`, `Animator`: clip packs for the shared bull kit and cross-faded animation states (section 5c). Import it; do not edit it. |
 | `src/beyondplay-characters.ts` | platform | `loadCharacter`, `loadClip`, `clipsFor`, `loadDance`: the library's rigged characters and their moves, from the asset host (section 5c). Import it; do not edit it. |
-| `src/beyondplay-avatar.ts` | platform | `loadPlayerAvatar`, `onPlayerAvatarChange`, `loadAvatar`, `DEFAULT_AVATAR`: the player's avatar in any kit the game declared, loaded with its moves; `loadRoomAvatars`, `loadOpponentAvatar`: the other players' (section 5c), with `crowd: true` each in one draw call. Import it; do not edit it. |
+| `src/beyondplay-avatar.ts` | platform | `loadPlayerAvatar`, `loadAvatar`, `DEFAULT_AVATAR`: the player's avatar in any kit the game declared, loaded with its moves; a look saved mid-game arrives on `onAvatarChange` (`src/beyondplay-platform.ts`), loaded with `loadAvatar` under a ticket per look (section 5c, The hero); `onPlayerAvatarChange` does the load for a game that only swaps looks (the latest look asked for wins, an older one is released); `loadRoomAvatars`, `loadOpponentAvatar`: the other players' (section 5c), with `crowd: true` each in one draw call. Import it; do not edit it. |
 | `src/avatar-kit.ts` | platform | `AvatarKit`, `Avatar`: every BeyondPlay avatar (the two Beyonders, the ape, the platform bull and bear) in its own whole looks (the Beyonders by colour only), and a holder's COBI bull as minted with its collection's wearables, on one skeleton with shared moves and four attachment points (section 5c). Synced from the games repository; import it, do not edit it. |
 | `src/crowd-copy.ts` | platform | `crowdCopyOf(root)`: an avatar drawn in ONE draw call, its parts merged into one mesh and one material on the same bones (section 5c). Used by `loadRoomAvatars({ crowd: true })`. Synced from the games repository; import it, do not edit it. |
 | `src/beyondplay-save.ts` | platform | `loadSave`, `writeSave`, `flushSave`: progress that follows the player (section 5e). Import it; do not edit it. |
@@ -33,7 +33,8 @@ After `npm run new-game -- <slug> "Display Name"`:
 | `CREDITS.md` | game | Every asset and track with author, source and licence. |
 | `assets/icon-source.html`, `assets/banner-source.html` | game | Canvas sources for the icon and banner. |
 | `src/beyondplay.config.ts` | game | The one config file. The scaffold declares a duel. |
-| `src/App.tsx` | game | Mount, HUD, overlays. The scaffold's is the Tap Timing shell. |
+| `src/App.tsx` | game | Mount, HUD, overlays. The scaffold's is the Tap Timing shell, with the hero's lines marked `hero`. |
+| `src/scene.ts` | game | The hero: the player's own avatar, drawn in 3D on a see-through canvas over the 2D game (section 5c, The hero). A genre starter replaces it with its own scene; a 2D game with no hero deletes it, with the lines marked `hero` in `src/App.tsx` and the four `player.avatar` entries in the config. |
 | `src/game.ts` | game | Deterministic engine. The scaffold's is the Tap Timing engine. |
 | `smoke.driver.mjs` | game | How the checks play the game. |
 | `src/viewport.ts` | game | Starter helper: `readViewport`, `fitDesign` (one design space, or one per orientation), `watchViewport`, `useViewport`. The scaffold's shell uses it. Edit or delete it. |
@@ -420,25 +421,59 @@ anim.setSpeed('run', speed / 8.5); anim.update(dt); // every frame, on the rende
 
 ### The hero: the player's own avatar
 
-In a 3D game where the player controls a character, the hero is the player, as the look they chose in
-the app. Use another character only when the creator names one; never build the hero from shapes.
-People and animals come from the library; creatures it lacks (aliens, slimes, drones), vehicles, props
-and scenery may be built from shapes. Every genre starter (section 5d) already plays the player's avatar.
+In a 3D game where the player controls a person or an animal, the hero is the player, as the look they
+chose in the app; never build the hero from shapes. People and animals come from the library; creatures
+it lacks (aliens, slimes, drones), vehicles, props and scenery may be built from shapes. The template's
+`src/scene.ts` and every genre starter (section 5d) already play the player's avatar; build yours the
+same way.
 
 - Declare every avatar kit, so the player shows as whatever they chose: `uses: ['player.avatar:beyonder',
   'player.avatar:ape', 'player.avatar:bull', 'player.avatar:bear']` on `defineSoloGame`. Without it the
   platform answers nothing and every player gets the pink Beyonder.
-- `const me = await loadPlayerAvatar()` (`src/beyondplay-avatar.ts`), after the first frame; draw a
-  stand-in until it arrives and keep the stand-in if it never does. `onPlayerAvatarChange` swaps in a
-  new look while the game runs: ignore a load that finishes after a newer one, and release a look
-  (`kitAvatar?.release()`) once its replacement is on screen and when the hero goes. A local run shows
-  the pink Beyonder; the platform answers only a published game.
+- `loadPlayerAvatar({ fallback })` (`src/beyondplay-avatar.ts`), after the first frame: draw a stand-in
+  until it arrives, keep the stand-in if it never does, and never hold `bp_ready` for it. A look the
+  player saves while the game runs arrives through `onAvatarChange` (`src/beyondplay-platform.ts`):
+  load it with `loadAvatar` and give every look a ticket when it is asked for, so a slow load that
+  finishes after a newer one is dropped. Swap in one step, and release a look (`kitAvatar?.release()`)
+  once its replacement is on screen and when the hero goes. A local run shows the `fallback` (the pink
+  Beyonder without one); the platform answers only a published game.
+
+```ts
+let asked = 0, shown = 0;
+const show = (next: LoadedAvatar, ticket: number) => {
+  if (ticket < shown) { next.kitAvatar?.release(); return; }   // an older look that finished late
+  // take the stand-in or the old look off, put next.character.root on, release the old look
+  shown = ticket;
+};
+onAvatarChange((avatar) => {
+  if (!avatar) return;
+  const ticket = ++asked;
+  void loadAvatar(avatar).then((next) => show(next, ticket)).catch(() => {});
+});
+const ticket = ++asked;
+loadPlayerAvatar({ fallback: LOCAL }).then((me) => show(me, ticket)).catch(() => {}); // the stand-in stays
+```
+
+- A character the creator names (a ninja, a cat, a knight, a robot) is not a mascot: the player's
+  avatar plays that role, with a costume, props and a name if the game likes. `kind: 'mascot'` is only
+  for a game about one specific established character of its own (a brand's mascot, like the penguin or
+  the fox), or when the creator insists the hero must not be the player's avatar; `kind: 'vehicle'` only
+  when the player controls a vehicle (a bike, a board, a ship), not a character. Either keeps its own
+  hero and says so in the config, with a reason of at most 140 characters:
+  `defineSoloGame({ ..., hero: { kind: 'mascot', reason: 'Pip the penguin is the game' } })` (or
+  `kind: 'vehicle'`; `declareHero({ kind, reason })` in a config with no `defineSoloGame`). Write it as a
+  literal (a const is read too). The manifest carries it as `hero`, and the checks show the reviewer its
+  kind and reason (`GAME_HERO_DECLARED`, an info line). This config `hero` is not the listing art's hero:
+  the creator MCP's `set_game_hero` picks the picture on the game's card, a different thing. A 3D game whose hero is a character but not the player's avatar, and
+  that declares no such hero, is refused at listing (`GAME_HERO_NOT_AVATAR`); so is one that loads the
+  avatar but declares no avatar kit. The check looks at the hero only: enemies, other characters and
+  crowds are the game's own, and a 2D game is never looked at.
 - The game owns the hitbox: one fixed capsule or box for every avatar, never sized from the model. Every
   avatar is about 1.75 to 2 m tall, feet at y = 0, facing +Z; moves play in place.
 - Which looks a game shows (`GAME_AVATAR_LOOKS_GIVEN`, review tier): the player as the look they chose, and a
   holder may pick among the COBI bulls they hold (`player.items:cobi`, built as minted). The platform's other
   looks are unlocked in the app's avatar locker or in a game's shop window, so a game never hands them out. The
-  game's own characters (its heroes, its rivals) are its own to give.
+  game's own characters (its mascots, its rivals, its guides) are its own to give.
 - The shop window (`src/beyondplay-avatar.ts`): `const looks = await loadLooks()` is the platform's looks in the
   kits the game declared, `owned` (the player may wear them) and `locked` (they may still unlock them; each with
   its `price` in B-Bucks), every card with its `name`, its `picture` and its `avatar` (`loadAvatar(card.avatar)`
@@ -450,7 +485,7 @@ and scenery may be built from shapes. Every genre starter (section 5d) already p
   the sheet (signed out, it asks them to sign in first) and `'unavailable'` where the look is not sold: until a
   reviewer approves the game (the locked looks are listed, so you can build and test it), and in a live room.
   Catch both and carry on. The sheet offers "Wear it now":
-  then `onPlayerAvatarChange` brings the new look. Call `loadLooks()` again afterwards for the cards. Never open
+  then `onAvatarChange` brings the new look. Call `loadLooks()` again afterwards for the cards. Never open
   it by itself, at a game over or in the middle of a run.
 - The avatar is look only: whatever the player wears (a platform look, a holder's own COBI) never changes how a
   run plays. Abilities belong to the game's own characters, open to every player, or to store items (section 5f).
@@ -492,7 +527,7 @@ const anim = new Animator(ape.root, clips, {
 });
 // the player's own avatar, in any kit the game declared (uses: ['player.avatar:beyonder', 'player.avatar:bull', ...]):
 //   const me = await loadPlayerAvatar();  scene.add(me.character.root);  const myClips = await me.clips(['idle', 'walk']);
-//   onPlayerAvatarChange((next) => { /* swap me for next */ });   // src/beyondplay-avatar.ts
+//   onAvatarChange((a) => { if (a) void loadAvatar(a).then(swap); });  // take a ticket per look: section 5c, The hero
 // the kit bull plays the bull's moves the same way:
 const bullClips = await clipsFor({ id: 'bull', root: bull.root }, ['idle', 'sit', 'wave']);
 ```
@@ -744,7 +779,8 @@ perf: () => ({ calls: renderer.info.render.calls, triangles: renderer.info.rende
 between frames, as the hook does when the smoke calls it. A game that draws
 in several passes per frame (a post effect, a second scene) sets
 `renderer.info.autoReset = false` and calls `renderer.info.reset()` at the
-top of its frame. A 2D game leaves `perf` out.
+top of its frame. The template's hook reports its hero's renderer
+(`src/scene.ts`); a 2D game that drops the hero leaves `perf` out.
 
 ## 6a. Performance
 

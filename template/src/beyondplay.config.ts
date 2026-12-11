@@ -12,12 +12,23 @@ export const challenge = defineChallenge({
   maxValue: 1500,           // the server rejects values outside the bounds
 });
 
-// For a score-only game with no duel: `export const game = defineSoloGame({});`
+// For a score-only game with no duel: `export const game = defineSoloGame({ uses: [...] });`
 // `uses` names the platform capabilities the game asks for through
-// src/beyondplay-platform.ts (request('share') on the end card here).
+// src/beyondplay-platform.ts: request('share') on the end card, and the player's
+// avatar in every avatar kit, so the hero (src/scene.ts, loadPlayerAvatar) is
+// whatever look they chose: a Beyonder, an ape, a bull or a bear.
 // A game that shows the player's bulls declares the collection with the capability
-// (docs/player-items.md): `uses: ['share', 'player.items:cobi']`.
-export const game = defineSoloGame({ challenge, uses: ['share'] });
+// (docs/player-items.md): 'player.items:cobi'.
+// A 2D game with no hero takes the four player.avatar entries out (and src/scene.ts,
+// see its header). A character the game names (a ninja, a cat) is the player's
+// avatar in that role. Only a 3D game about one established character of its own
+// (a brand's mascot), or whose hero is a vehicle the player controls, keeps it and
+// says why, in a few words:
+// defineSoloGame({ challenge, uses: ['share'], hero: { kind: 'mascot', reason: 'Pip the penguin is the game' } }).
+export const game = defineSoloGame({
+  challenge,
+  uses: ['share', 'player.avatar:beyonder', 'player.avatar:ape', 'player.avatar:bull', 'player.avatar:bear'],
+});
 
 // Phone and desktop (docs/display.md). Every listed game plays on both: one thumb
 // on a phone, keys on a desktop. A phone-only game publishes unlisted but is not

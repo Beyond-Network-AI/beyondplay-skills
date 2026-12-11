@@ -10,6 +10,8 @@
 // the outcome. All optional — a game that only calls submit(score) still gets the native strip.
 //
 // Display: defineDisplay() declares orientation, input and keys (docs/display.md).
+// Hero: a 3D game whose hero is its own mascot or a vehicle, not the player's avatar, says so with
+// defineSoloGame({ hero }) or declareHero() (see "The hero" below).
 
 import type { CapabilityName } from './beyondplay-platform';
 
@@ -86,11 +88,12 @@ const DEFAULT_BOARD = 'highscores';
 
 // Module-level registry the manifest emitter reads after importing beyondplay.config.ts (Node).
 // define* only RECORDS here (pure) — nothing touches window at import time.
-const __registry: { challenge: ChallengeDecl | null; playerMode: 'single' | 'duel'; uses: string[]; display: DisplayDecl | null } = {
+const __registry: { challenge: ChallengeDecl | null; playerMode: 'single' | 'duel'; uses: string[]; display: DisplayDecl | null; hero: HeroDecl | null } = {
   challenge: null,
   playerMode: 'single',
   uses: [],
   display: null,
+  hero: null,
 };
 
 /** Declare the platform capabilities this game asks for through src/beyondplay-platform.ts
@@ -143,11 +146,13 @@ export function defineChallengeBoard(decl: ChallengeDecl): ChallengeHandle {
 /** Declare a solo score game. Pass a defineChallenge() result to make it duel-able, or null
  *  (or omit) for a non-duel game. `uses` names the platform capabilities the game asks for
  *  (see src/beyondplay-platform.ts): defineSoloGame({ challenge, uses: ['share'] }); a game that
- *  shows the player's items names the collection: uses: ['share', 'player.items:cobi']. */
-export function defineSoloGame(opts?: { challenge?: ChallengeHandle | null; lowerIsBetter?: boolean; uses?: ReadonlyArray<UsesEntry> }) {
+ *  shows the player's items names the collection: uses: ['share', 'player.items:cobi']. `hero`
+ *  declares a 3D hero that is the game's own mascot or a vehicle, not the player's avatar (declareHero). */
+export function defineSoloGame(opts?: { challenge?: ChallengeHandle | null; lowerIsBetter?: boolean; uses?: ReadonlyArray<UsesEntry>; hero?: HeroDecl }) {
   const ch = opts?.challenge ?? null;
   if (!ch) __registry.playerMode = 'single';
   if (opts?.uses) declareUses(opts.uses);
+  if (opts?.hero) declareHero(opts.hero);
   return {
     /** Report a finished run (to the duel board if declared, else the default solo board). */
     endRun(score: number) {
@@ -217,6 +222,36 @@ function withDisplay<T extends object>(manifest: T): T & { display: GameDisplay 
   return { ...manifest, display: filledDisplay(__registry.display) };
 }
 
+// ── The hero: who the player plays as ────────────────────────────────────────────────────────────
+// In a 3D game where the player controls a person or an animal, the hero is the player, as their own
+// avatar: loadPlayerAvatar() from src/beyondplay-avatar.ts, with every avatar kit declared in uses
+// ('player.avatar:beyonder', ':ape', ':bull', ':bear'). Nothing to declare here for that. A game whose
+// hero is its own mascot (a penguin, a fox: the character is the game) or a vehicle (a bike, a ship, a
+// board) keeps it and declares so, with a few words why; the manifest carries it as `hero`, so the
+// reviewer and the checks (GAME_HERO_NOT_AVATAR) see that the game chose its own hero. Enemies, other
+// characters and crowds need nothing. Records only; nothing touches window.
+
+/** A hero that is not the player's avatar: the game's own character ('mascot') or what the player drives ('vehicle'). */
+export type HeroKind = 'mascot' | 'vehicle';
+export interface HeroDecl {
+  kind: HeroKind;
+  /** Why, in a few words (at most 140 characters): 'Pip the penguin is the game'. Required. */
+  reason: string;
+}
+
+/** Declare that the game's hero is its own mascot or a vehicle, not the player's avatar:
+ *    defineSoloGame({ challenge, uses: ['share'], hero: { kind: 'mascot', reason: 'Pip the penguin is the game' } });
+ *  (or declareHero({ kind: 'vehicle', reason: 'You ride the bike' }) beside another define*). Kept verbatim. */
+export function declareHero(decl: HeroDecl): void {
+  __registry.hero = decl;
+}
+
+/** The hero the config declared (declareHero / defineSoloGame({ hero })), when it declared one. */
+function withHero<T extends object>(manifest: T): T & { hero?: HeroDecl } {
+  const h = __registry.hero;
+  return h && typeof h === 'object' ? { ...manifest, hero: { ...h } } : manifest;
+}
+
 /** The shared seeded duel instance for this play — seed your RNG from match.seed so both players get
  *  identical content, and read match.opponentScore / match.metricLabel to render your own duel UI.
  *  Returns null for a normal (non-duel) play. */
@@ -243,7 +278,7 @@ export function onMatchResult(cb: (result: MatchResult) => void): () => void {
 /** Build the beyondplay.json manifest from the declared kit calls. Called by scripts/emit-manifest.mjs
  *  at build (in Node) after importing beyondplay.config.ts. Maps the declaration to a ChallengeUnit. */
 export function buildManifest() {
-  return withStore(withUses(withDisplay(buildDuelManifest())));
+  return withHero(withStore(withUses(withDisplay(buildDuelManifest()))));
 }
 
 /** The store the config declared with defineStore (src/beyondplay-store.ts), when it declared one:
