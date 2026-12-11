@@ -41,7 +41,7 @@ async function emit() {
   }
   mkdirSync(dirname(outPath), { recursive: true });
   writeFileSync(outPath, JSON.stringify(manifest, null, 2) + '\n');
-  console.log(`[beyondplay] wrote ${outPath}: ${manifest.playerMode}${manifest.emitError ? ' (FALLBACK)' : ''}`);
+  console.log(`[beyondplay] wrote ${outPath}: ${manifest.playerMode}${manifest.hero ? `, hero: ${manifest.hero.kind}` : ''}${manifest.emitError ? ' (FALLBACK)' : ''}`);
 }
 
 await emit();
