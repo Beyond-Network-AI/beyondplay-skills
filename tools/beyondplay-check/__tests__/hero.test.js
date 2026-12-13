@@ -17,6 +17,8 @@ const STARTERS = join(REPO, 'starters');
 const NAMED_CHARACTER_RULE = "A character the creator names (a ninja, a cat, a knight, a robot) is not a mascot: the player's avatar plays that role, with a name, and at most small props on its head, back or hand attachment points (a cap, small horns, a badge, a held item, a cape that hangs behind and does not cover the body). Its face and body stay recognisable as the player's own avatar: nothing that covers the face or head (no hood, mask or helmet), nothing worn over the body (no suit, armour or shell), never a body-covering mesh or a replacement body, and no tail or other piece that makes it look like a different character. Never hide, recolour, rescale or swap any part of the avatar's look to play the role. If the creator asks for a full costume, keep the avatar visible and offer small props instead (or a mascot only if they insist the hero must not be the player's avatar).";
 /** The rule in short, for a fix line, a checklist or a comment. */
 const NAMED_CHARACTER_SHORT = "a name, and at most small props on its head, back or hand attachment points; its face and body stay recognisable as the player's own avatar, with nothing covering the face or body and no tail or other piece that makes it look like a different character";
+/** What GAME_HERO_DECLARED tells a game that declared a named character as its mascot. */
+const DROP_DECLARATION = `is the player's avatar in that role, with ${NAMED_CHARACTER_SHORT}: drop the declaration and load it with loadPlayerAvatar().`;
 const RECOGNISABLE = /face and body stay recognisable as the player's own avatar/;
 /** The permissive wordings the rule replaced ("a full costume", what a creator may ask for, stays). */
 const PERMISSIVE = /\b(?:with|in|wears?|wearing) a costume\b|\bcostume, props\b|\bprops (?:and|or) a name\b|\bprops, a name\b|\bdress(?:ed)? (?:it|the avatar) for (?:it|the role)\b|\bdressed for the role\b|\bdress it, keep it\b/i;
@@ -128,6 +130,10 @@ describe("a named character's role dressing: small props only, the avatar stays 
     expect(rule.instead).toContain("A mascot or vehicle hero keeps its own and says why: defineSoloGame({ ..., hero: { kind: 'mascot', reason: 'Pip the penguin is the game' } }).");
   });
 
+  it('is the GAME_HERO_DECLARED fix line for a named character declared as a mascot', () => {
+    expect(ruleFor('GAME_HERO_DECLARED').instead).toContain(`A character the creator named ${DROP_DECLARATION}`);
+  });
+
   it('is in the skill, its checklist and the contract, in full, after the names', () => {
     for (const [name, raw] of [['SKILL.md', SKILL()], ['contract.md', CONTRACT()]]) {
       const text = flat(raw);
@@ -151,15 +157,76 @@ describe("a named character's role dressing: small props only, the avatar stays 
     }
   });
 
-  it('is never contradicted by a starter', () => {
-    const starters = existsSync(STARTERS) ? readdirSync(STARTERS) : [];
-    for (const name of starters) {
-      const src = join(STARTERS, name, 'src');
-      if (!existsSync(src)) continue;
-      for (const f of readdirSync(src, { withFileTypes: true }).filter((d) => d.isFile())) {
-        expect(readFileSync(join(src, f.name), 'utf8'), `${name}/src/${f.name}`).not.toMatch(PERMISSIVE);
-      }
+  // Every text file an agent or a creator reads: the skill, the template, the starters, the docs and the validator.
+  // This file quotes the old wordings as fixtures; it is outside these roots, and skipped by name should they take it in.
+  const ROOTS = ['skills', 'template', 'starters', 'docs', 'tools/beyondplay-check/src'];
+  const SELF = 'tools/beyondplay-check/__tests__/hero.test.js';
+  const TEXT = /\.(?:md|[cm]?[jt]sx?|json|html|css|txt|ya?ml)$/;
+  const walk = (rel) => readdirSync(join(REPO, rel), { withFileTypes: true }).flatMap((d) => {
+    const child = `${rel}/${d.name}`;
+    if (d.isDirectory()) return d.name === 'node_modules' || d.name === 'dist' ? [] : walk(child);
+    return TEXT.test(d.name) && child !== SELF ? [child] : [];
+  });
+  const FILES = () => ROOTS.flatMap(walk);
+  /** Lines read as prose: each line's indent and comment marker dropped, the lines joined, whitespace flattened. */
+  const prose = (lines) => lines.map((l) => l.replace(/^\s*(?:\/\/+|\/\*+|\*+)?\s*/, '')).join(' ').replace(/\s+/g, ' ');
+  /** A file's paragraphs and comment blocks, each read as prose. A blank line, a markdown list item or heading, or a
+   *  change between comment and code starts a new one; every line of code is one of its own. */
+  function blocks(rel, text) {
+    const md = rel.endsWith('.md');
+    const out = [];
+    let kind = null;
+    for (const line of text.split('\n')) {
+      const now = !line.trim() ? null : md ? 'md' : /^\s*(?:\/\/|\/\*|\*)/.test(line) ? 'comment' : 'code';
+      if (now && (now !== kind || now === 'code' || (md && /^\s*(?:[-*+]|\d+\.|#+)\s/.test(line)))) out.push([]);
+      if (now) out.at(-1).push(line);
+      kind = now;
     }
+    return out.map(prose);
+  }
+  /** History: what the kit said before, quoted or kept as it was written in docs/STATUS.md. */
+  const HISTORY = {
+    costume: [['docs/STATUS.md', 'The kit used to say a named character may wear "a costume"']], // 13 December 2026
+    role: [['docs/STATUS.md', "A named character is the player's avatar in the role; `mascot` is only for a game about one established character of its own."]], // 11 December 2026
+  };
+  const isHistory = (list, rel, text, at) => list.some(([file, quote]) => {
+    if (file !== rel) return false;
+    for (let i = text.indexOf(quote); i !== -1; i = text.indexOf(quote, i + 1)) if (i <= at && at < i + quote.length) return true;
+    return false;
+  });
+  const around = (text, at) => text.slice(Math.max(0, at - 60), at + 60);
+
+  it('walks every text file under the skill, the template, the starters, the docs and the validator', () => {
+    expect(FILES()).toEqual(expect.arrayContaining([
+      'skills/beyondplay-game/SKILL.md', 'skills/beyondplay-game/references/contract.md', 'template/src/scene.ts',
+      'template/src/crowd-copy.ts', 'starters/runner/src/scene.ts', 'starters/runner/smoke.driver.mjs', 'docs/STATUS.md',
+      'tools/beyondplay-check/src/rules.js', 'tools/beyondplay-check/src/game-hero.js',
+    ]));
+  });
+
+  it('has no permissive wording in any of them', () => {
+    const bad = FILES().flatMap((rel) => {
+      const m = prose(read(rel).split('\n')).match(PERMISSIVE);
+      return m ? [`${rel}: ${m[0]}`] : [];
+    });
+    expect(bad).toEqual([]);
+  });
+
+  it('says "costume" only as "a full costume", what a creator may ask for', () => {
+    const bad = FILES().flatMap((rel) => {
+      const text = prose(read(rel).split('\n'));
+      return [...text.matchAll(/costume/gi)]
+        .filter((m) => text.slice(Math.max(0, m.index - 7), m.index).toLowerCase() !== 'a full ' && !isHistory(HISTORY.costume, rel, text, m.index))
+        .map((m) => `${rel}: ${around(text, m.index)}`);
+    });
+    expect(bad).toEqual([]);
+  });
+
+  it('follows every "avatar in that role" with "at most small props", in the same paragraph or comment block', () => {
+    const bad = FILES().flatMap((rel) => blocks(rel, read(rel)).flatMap((block) => [...block.matchAll(/avatar in (?:that|the) role/gi)]
+      .filter((m) => !block.slice(m.index).includes('at most small props') && !isHistory(HISTORY.role, rel, block, m.index))
+      .map((m) => `${rel}: ${around(block, m.index)}`)));
+    expect(bad).toEqual([]);
   });
 });
 
@@ -195,6 +262,7 @@ describe('GAME_HERO_NOT_AVATAR: what passes', () => {
       expect(note).toMatchObject({ severity: 'info', path: 'src/beyondplay.config.ts' });
       expect(note.message).toContain("kind: 'mascot'");
       expect(note.message).toContain('Pip the penguin is the game');
+      expect(note.remediation).toContain(`A character the creator named (a ninja, a cat, a knight) ${DROP_DECLARATION}`);
       expect(report.ok).toBe(true);
     }
   });

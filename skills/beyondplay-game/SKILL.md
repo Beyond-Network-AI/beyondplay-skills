@@ -77,8 +77,8 @@ body (no suit, armour or shell), never a body-covering mesh or a replacement
 body, and no tail or other piece that makes it look like a different
 character. Never hide, recolour, rescale or swap any part of the avatar's look
 to play the role. If the creator asks for a full costume, keep the avatar
-visible and offer small props instead (or a mascot only if they insist the
-hero must not be the player's avatar). `kind: 'mascot'` is only for a game about one
+visible and offer small props instead (or a mascot only if they insist the hero
+must not be the player's avatar). `kind: 'mascot'` is only for a game about one
 specific established character of its own (a brand's mascot, like the penguin
 or the fox), or when the creator insists the hero must not be the player's
 avatar; `kind: 'vehicle'` only when the player controls a vehicle, not a

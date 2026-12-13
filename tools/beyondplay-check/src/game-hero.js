@@ -2,8 +2,8 @@
 // the hero is the player, as their own avatar: loaded through the avatar kit (loadPlayerAvatar, or loadAvatar with
 // the look onAvatarChange brings, imported from src/beyondplay-avatar.ts; or the player.avatar capability asked
 // directly), on the shared skeleton, with the avatar kits declared in uses ('player.avatar:<kit>'; all four bodies
-// unless the game is single-kit by design). A character the creator names (a ninja, a cat, a knight, a robot) is the
-// player's avatar in that role, never a mascot, with a name, and at most small props on its head, back or hand
+// unless the game is single-kit by design). A character the creator names (a ninja, a cat, a knight, a robot) is not
+// a mascot: it is the player's avatar in that role, with a name, and at most small props on its head, back or hand
 // attachment points; its face and body stay recognisable as the player's own avatar, with nothing covering the face or
 // body and no tail or other piece that makes it look like a different character. A game about one established
 // character of its own (a brand's mascot) or whose hero is a vehicle declares so in the config
@@ -499,7 +499,7 @@ export function checkHero(gameDir, files, templateOwned, manifest, report) {
     } else {
       const reason = hero.reason.trim();
       report.fact('hero', { kind: hero.kind, reason });
-      report.info('GAME_HERO_DECLARED', CONFIG_REL, `The hero is the game's own ${hero.kind}, not the player's avatar (hero: { kind: '${hero.kind}', reason: ${JSON.stringify(reason)} }).`, hero.kind === 'mascot' ? "Fine when the game is about this one established character of its own. A character the creator named (a ninja, a cat, a knight) is the player's avatar in that role: drop the declaration and load it with loadPlayerAvatar()." : 'Fine when the player controls a vehicle, not a character. A character on foot is the player\'s avatar: drop the declaration and load it with loadPlayerAvatar().', { docs: DOCS.hero });
+      report.info('GAME_HERO_DECLARED', CONFIG_REL, `The hero is the game's own ${hero.kind}, not the player's avatar (hero: { kind: '${hero.kind}', reason: ${JSON.stringify(reason)} }).`, hero.kind === 'mascot' ? "Fine when the game is about this one established character of its own. A character the creator named (a ninja, a cat, a knight) is the player's avatar in that role, with a name, and at most small props on its head, back or hand attachment points; its face and body stay recognisable as the player's own avatar, with nothing covering the face or body and no tail or other piece that makes it look like a different character: drop the declaration and load it with loadPlayerAvatar()." : 'Fine when the player controls a vehicle, not a character. A character on foot is the player\'s avatar: drop the declaration and load it with loadPlayerAvatar().', { docs: DOCS.hero });
       return; // the game keeps its own mascot or vehicle
     }
   }
