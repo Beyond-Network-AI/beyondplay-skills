@@ -21,9 +21,12 @@ export const challenge = defineChallenge({
 // (docs/player-items.md): 'player.items:cobi'.
 // A 2D game with no hero takes the four player.avatar entries out (and src/scene.ts,
 // see its header). A character the game names (a ninja, a cat) is the player's
-// avatar in that role. Only a 3D game about one established character of its own
-// (a brand's mascot), or whose hero is a vehicle the player controls, keeps it and
-// says why, in a few words:
+// avatar in that role, with a name, and at most small props on its head, back or
+// hand attachment points; its face and body stay recognisable as the player's own
+// avatar, with nothing covering the face or body and no tail or other piece that
+// makes it look like a different character. Only a 3D game about one established
+// character of its own (a brand's mascot), or whose hero is a vehicle the player
+// controls, keeps it and says why, in a few words:
 // defineSoloGame({ challenge, uses: ['share'], hero: { kind: 'mascot', reason: 'Pip the penguin is the game' } }).
 export const game = defineSoloGame({
   challenge,

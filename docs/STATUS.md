@@ -2,6 +2,20 @@
 
 What changed in the kit, newest first.
 
+## 13 December 2026: a named character keeps the avatar recognisable
+
+- A character the creator names (a ninja, a cat, a knight, a robot) is the player's avatar in that role, with a
+  name, and at most small props on its head, back or hand attachment points; its face and body stay recognisable as
+  the player's own avatar, with nothing covering the face or body and no tail or other piece that makes it look like
+  a different character. No hood, mask or helmet, no suit, armour or shell, never a body-covering mesh or a
+  replacement body. The kit used to say a named character may wear "a costume", and a game covered the player's
+  avatar with a full hood and a tail on that wording.
+- Said in the same words by the rule `GAME_HERO_NOT_AVATAR` (its rule and its fix line), the rule
+  `GAME_HERO_DECLARED` (its fix line and the info line for a declared mascot), the concept rule `own_hero`, the
+  skill and its checklist, the contract (section 5c, "The hero"), and the template's `src/scene.ts` and
+  `src/beyondplay.config.ts`. Codes, tiers, matching and the `hero: { kind, reason }` declaration for a mascot or a
+  vehicle are unchanged.
+
 ## 11 December 2026: the hero is the player's own avatar
 
 - The template's hero is the player, as their own avatar (`template/src/scene.ts`, game-owned): a stand-in from the

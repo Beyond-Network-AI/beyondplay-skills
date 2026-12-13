@@ -455,7 +455,14 @@ loadPlayerAvatar({ fallback: LOCAL }).then((me) => show(me, ticket)).catch(() =>
 ```
 
 - A character the creator names (a ninja, a cat, a knight, a robot) is not a mascot: the player's
-  avatar plays that role, with a costume, props and a name if the game likes. `kind: 'mascot'` is only
+  avatar plays that role, with a name, and at most small props on its head, back or hand attachment
+  points (a cap, small horns, a badge, a held item, a cape that hangs behind and does not cover the
+  body). Its face and body stay recognisable as the player's own avatar: nothing that covers the face
+  or head (no hood, mask or helmet), nothing worn over the body (no suit, armour or shell), never a
+  body-covering mesh or a replacement body, and no tail or other piece that makes it look like a
+  different character. Never hide, recolour, rescale or swap any part of the avatar's look to play the
+  role. If the creator asks for a full costume, keep the avatar visible and offer small props instead
+  (or a mascot only if they insist the hero must not be the player's avatar). `kind: 'mascot'` is only
   for a game about one specific established character of its own (a brand's mascot, like the penguin or
   the fox), or when the creator insists the hero must not be the player's avatar; `kind: 'vehicle'` only
   when the player controls a vehicle (a bike, a board, a ship), not a character. Either keeps its own
