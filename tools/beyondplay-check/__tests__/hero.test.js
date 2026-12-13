@@ -12,6 +12,14 @@ import { REPO, TEMPLATE, copyGame, issue, tmp, write } from './helpers.js';
 
 const CODE = 'GAME_HERO_NOT_AVATAR';
 const STARTERS = join(REPO, 'starters');
+
+/** A named character's rule in full, as the rule row, check_concept, the skill and the contract say it. */
+const NAMED_CHARACTER_RULE = "A character the creator names (a ninja, a cat, a knight, a robot) is not a mascot: the player's avatar plays that role, with a name, and at most small props on its head, back or hand attachment points (a cap, small horns, a badge, a held item, a cape that hangs behind and does not cover the body). Its face and body stay recognisable as the player's own avatar: nothing that covers the face or head (no hood, mask or helmet), nothing worn over the body (no suit, armour or shell), never a body-covering mesh or a replacement body, and no tail or other piece that makes it look like a different character. Never hide, recolour, rescale or swap any part of the avatar's look to play the role. If the creator asks for a full costume, keep the avatar visible and offer small props instead (or a mascot only if they insist the hero must not be the player's avatar).";
+/** The rule in short, for a fix line, a checklist or a comment. */
+const NAMED_CHARACTER_SHORT = "a name, and at most small props on its head, back or hand attachment points; its face and body stay recognisable as the player's own avatar, with nothing covering the face or body and no tail or other piece that makes it look like a different character";
+const RECOGNISABLE = /face and body stay recognisable as the player's own avatar/;
+/** The permissive wordings the rule replaced ("a full costume", what a creator may ask for, stays). */
+const PERMISSIVE = /\b(?:with|in|wears?|wearing) a costume\b|\bcostume, props\b|\bprops (?:and|or) a name\b|\bprops, a name\b|\bdress(?:ed)? (?:it|the avatar) for (?:it|the role)\b|\bdressed for the role\b|\bdress it, keep it\b/i;
 const dirs = [];
 afterEach(() => { while (dirs.length) rmSync(dirs.pop(), { recursive: true, force: true }); });
 
@@ -62,8 +70,12 @@ describe('GAME_HERO_NOT_AVATAR: the rule', () => {
 
   it('says a character the creator names is the player\'s avatar in the role, never a mascot (A5)', () => {
     const v = checkConcept({ description: 'A 3D runner where you play as a ninja' }).verdicts.find((x) => x.feature === 'own_hero');
-    expect(v).toMatchObject({ allowed: 'conditional', code: CODE });
-    for (const word of ['ninja', 'costume', 'established', 'insists', 'vehicle']) expect(`${v.verdict} ${v.instead}`).toContain(word);
+    expect(v).toMatchObject({ allowed: 'conditional', code: CODE, tier: 'listing' });
+    for (const word of ['ninja', 'established', 'insists', 'vehicle', "hero: { kind: 'mascot'"]) expect(`${v.verdict} ${v.instead}`).toContain(word);
+    expect(v.verdict).toContain(NAMED_CHARACTER_RULE);
+    expect(v.verdict).toMatch(RECOGNISABLE);
+    expect(v.instead).toContain(`; a named character is that avatar, with ${NAMED_CHARACTER_SHORT}.`);
+    expect(`${v.verdict} ${v.instead}`).not.toMatch(PERMISSIVE);
     expect(checkConcept({ description: 'you ride a bike through the city' }).verdicts.some((x) => x.feature === 'own_hero')).toBe(true);
   });
 
@@ -74,6 +86,80 @@ describe('GAME_HERO_NOT_AVATAR: the rule', () => {
 
   it('pins the declaration note for the reviewer (GAME_HERO_DECLARED) at review tier', () => {
     expect(ruleFor('GAME_HERO_DECLARED')).toMatchObject({ tier: 'review' });
+  });
+});
+
+describe("a named character's role dressing: small props only, the avatar stays recognisable", () => {
+  // A generated game covered the player's avatar with a full hood and a tail because the kit said a named character
+  // may wear "a costume". A named character is the player's avatar in that role, with a name and at most small props
+  // on its attachment points; its face and body stay recognisable. Every source says it in the same words.
+  const read = (rel) => readFileSync(join(REPO, rel), 'utf8');
+  const flat = (text) => text.replace(/\s+/g, ' ');
+  /** A comment block read as one line: each `// ` line break becomes a space. */
+  const comment = (text) => text.replace(/\n\/\/ /g, ' ');
+  const NAMED = /a ninja, a cat, a knight,? (?:or )?a robot/g;
+  const MASCOT = "`kind: 'mascot'` is only for a game about one specific established character of its own (a brand's mascot, like the penguin or the fox), or when the creator insists the hero must not be the player's avatar; `kind: 'vehicle'` only when the player controls a vehicle";
+  const SKILL = () => read('skills/beyondplay-game/SKILL.md');
+  const CONTRACT = () => read('skills/beyondplay-game/references/contract.md');
+  const SCENE = () => read('template/src/scene.ts');
+  const CONFIG = () => read('template/src/beyondplay.config.ts');
+
+  it('catches every permissive wording it replaced, and not "a full costume"', () => {
+    for (const old of [
+      "is the player's avatar in that role (a costume, props and a name are fine), never a mascot.",
+      'is that avatar in the role: a costume, props and a name are fine, and it is not a mascot.',
+      "the player's avatar plays that role, with a costume, props and a name if you like.",
+      "the player's avatar plays that role, with a costume, props or a name.",
+      'A named character is that avatar, dressed for the role.',
+      'with every avatar kit declared in uses, and dress it for the role.',
+      "is the player's avatar in that role: dress it, keep it.",
+    ]) expect(old).toMatch(PERMISSIVE);
+    expect(NAMED_CHARACTER_RULE).toContain('asks for a full costume');
+    expect(NAMED_CHARACTER_RULE).not.toMatch(PERMISSIVE);
+  });
+
+  it('is the GAME_HERO_NOT_AVATAR rule and its fix line, with the opt-out kept', () => {
+    const rule = ruleFor(CODE);
+    expect(rule).toMatchObject({ code: CODE, tier: 'listing' });
+    expect(rule.rule).toContain(NAMED_CHARACTER_RULE);
+    expect(rule.instead).toContain(`A named character is that avatar, with ${NAMED_CHARACTER_SHORT}.`);
+    expect(`${rule.rule} ${rule.instead}`).not.toMatch(PERMISSIVE);
+    expect(rule.rule).toContain("or whose creator insists the hero must not be the player's avatar, declares a mascot; only a game where the player controls a vehicle, not a character, declares a vehicle; both with a reason.");
+    expect(rule.instead).toContain("A mascot or vehicle hero keeps its own and says why: defineSoloGame({ ..., hero: { kind: 'mascot', reason: 'Pip the penguin is the game' } }).");
+  });
+
+  it('is in the skill, its checklist and the contract, in full, after the names', () => {
+    for (const [name, raw] of [['SKILL.md', SKILL()], ['contract.md', CONTRACT()]]) {
+      const text = flat(raw);
+      expect(text, name).toContain(NAMED_CHARACTER_RULE);
+      expect(text, name).toContain(MASCOT);
+      expect(text, name).not.toMatch(PERMISSIVE);
+      const at = [...text.matchAll(NAMED)].map((m) => m.index);
+      expect(at.length, name).toBeGreaterThan(0);
+      for (const i of at) expect(text.slice(i, i + 1000), `${name} at ${i}`).toContain(NAMED_CHARACTER_SHORT.slice(0, NAMED_CHARACTER_SHORT.indexOf(';')));
+    }
+    const check = SKILL().split('\n').find((l) => l.startsWith('- [ ] A 3D game with a character hero plays it as the player\'s own avatar'));
+    expect(check).toContain(`a character the creator named is the avatar in that role (${NAMED_CHARACTER_SHORT})`);
+  });
+
+  it("is in the template's src/scene.ts and config comments", () => {
+    expect(comment(SCENE())).toContain(`A character the game names (a ninja, a cat, a knight) is the player's avatar in that role, with ${NAMED_CHARACTER_SHORT}.`);
+    expect(comment(CONFIG())).toContain(`A character the game names (a ninja, a cat) is the player's avatar in that role, with ${NAMED_CHARACTER_SHORT}.`);
+    for (const text of [SCENE(), CONFIG()]) {
+      expect(text).not.toMatch(PERMISSIVE);
+      expect(text).toContain("hero: { kind: 'mascot', reason: 'Pip the penguin is the game' }");
+    }
+  });
+
+  it('is never contradicted by a starter', () => {
+    const starters = existsSync(STARTERS) ? readdirSync(STARTERS) : [];
+    for (const name of starters) {
+      const src = join(STARTERS, name, 'src');
+      if (!existsSync(src)) continue;
+      for (const f of readdirSync(src, { withFileTypes: true }).filter((d) => d.isFile())) {
+        expect(readFileSync(join(src, f.name), 'utf8'), `${name}/src/${f.name}`).not.toMatch(PERMISSIVE);
+      }
+    }
   });
 });
 

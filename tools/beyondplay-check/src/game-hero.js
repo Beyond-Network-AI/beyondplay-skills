@@ -3,10 +3,12 @@
 // the look onAvatarChange brings, imported from src/beyondplay-avatar.ts; or the player.avatar capability asked
 // directly), on the shared skeleton, with the avatar kits declared in uses ('player.avatar:<kit>'; all four bodies
 // unless the game is single-kit by design). A character the creator names (a ninja, a cat, a knight, a robot) is the
-// player's avatar in that role, never a mascot. A game about one established character of its own (a brand's mascot)
-// or whose hero is a vehicle declares so in the config (defineSoloGame({ hero: { kind, reason } }) or declareHero();
-// the manifest carries it as `hero`), and the rule leaves it alone, with an info line (GAME_HERO_DECLARED) that
-// carries the kind and the reason to the reviewer.
+// player's avatar in that role, never a mascot, with a name, and at most small props on its head, back or hand
+// attachment points; its face and body stay recognisable as the player's own avatar, with nothing covering the face or
+// body and no tail or other piece that makes it look like a different character. A game about one established
+// character of its own (a brand's mascot) or whose hero is a vehicle declares so in the config
+// (defineSoloGame({ hero: { kind, reason } }) or declareHero(); the manifest carries it as `hero`), and the rule leaves
+// it alone, with an info line (GAME_HERO_DECLARED) that carries the kind and the reason to the reviewer.
 //
 // The scan is conservative: when it cannot tell that the hero is a character, it says nothing. It reads only the
 // game's own source (never the platform-owned files, which load characters for everyone), with its comments blanked

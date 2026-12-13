@@ -68,8 +68,17 @@ declared in `uses` (`player.avatar:beyonder`, `player.avatar:ape`,
 starter already play it (`src/scene.ts`): a stand-in from the first frame, the
 avatar once it loads, and a look the player saves mid-game swapped in on
 `onAvatarChange`. A character the creator names (a ninja, a cat, a knight, a
-robot) is not a mascot: the player's avatar plays that role, with a costume,
-props and a name if you like. `kind: 'mascot'` is only for a game about one
+robot) is not a mascot: the player's avatar plays that role, with a name, and
+at most small props on its head, back or hand attachment points (a cap, small
+horns, a badge, a held item, a cape that hangs behind and does not cover the
+body). Its face and body stay recognisable as the player's own avatar: nothing
+that covers the face or head (no hood, mask or helmet), nothing worn over the
+body (no suit, armour or shell), never a body-covering mesh or a replacement
+body, and no tail or other piece that makes it look like a different
+character. Never hide, recolour, rescale or swap any part of the avatar's look
+to play the role. If the creator asks for a full costume, keep the avatar
+visible and offer small props instead (or a mascot only if they insist the
+hero must not be the player's avatar). `kind: 'mascot'` is only for a game about one
 specific established character of its own (a brand's mascot, like the penguin
 or the fox), or when the creator insists the hero must not be the player's
 avatar; `kind: 'vehicle'` only when the player controls a vehicle, not a
@@ -350,7 +359,7 @@ Breaking any of these ships a broken game or a rejected one.
 - [ ] No external requests in the network log beyond the platform and the template's font
 - [ ] No brand names or third-party IP; fan disclaimer present where required; no emoji
 - [ ] The asset library was searched first (`search_assets`, `add_asset` on the creator MCP); the game has a sound set and a music loop, played through `src/beyondplay-audio.ts`
-- [ ] A 3D game with a character hero plays it as the player's own avatar (`loadPlayerAvatar`, every avatar kit declared in `uses`, a stand-in until it loads, a new look swapped in on `onAvatarChange`, one fixed hitbox), or, only for a game about one established character of its own or a vehicle the player controls, declares it with a reason (`hero: { kind, reason }`); a character the creator named is the avatar in that role
+- [ ] A 3D game with a character hero plays it as the player's own avatar (`loadPlayerAvatar`, every avatar kit declared in `uses`, a stand-in until it loads, a new look swapped in on `onAvatarChange`, one fixed hitbox), or, only for a game about one established character of its own or a vehicle the player controls, declares it with a reason (`hero: { kind, reason }`); a character the creator named is the avatar in that role (a name, and at most small props on its head, back or hand attachment points; its face and body stay recognisable as the player's own avatar, with nothing covering the face or body and no tail or other piece that makes it look like a different character)
 - [ ] 3D characters and their moves come from the library (`src/beyondplay-characters.ts`, contract section 5c), loaded from the asset host; no model or clip of the library is copied into the game
 - [ ] A BeyondPlay avatar (a Beyonder in one of its colours, the ape, the platform bull or bear, each in one of its whole looks) or a holder's COBI bull with its wearables comes from `src/avatar-kit.ts` (contract section 5c), never assembled by hand; clothes go only on the body whose wardrobe holds them, and never on a Beyonder.
 - [ ] Every asset and track is owned, CC0 or commercially licensed, and named in `CREDITS.md`; audio unlocks on a gesture
