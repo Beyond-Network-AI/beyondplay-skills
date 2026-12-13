@@ -60,14 +60,27 @@ alternative. Relay the verdicts to the creator and agree the idea before you
 scaffold. Without the MCP, apply the hard rules below yourself and say so.
 
 Name the hero when you agree the idea. In a 3D game where the player controls
-a character, the hero is the player, as their own avatar: the look they chose
-in the app (a Beyonder, an ape, a bull or a bear), loaded with
+a person or an animal, the hero is the player, as their own avatar: the look
+they chose in the app (a Beyonder, an ape, a bull or a bear), loaded with
 `loadPlayerAvatar()` from `src/beyondplay-avatar.ts` with every avatar kit
 declared in `uses` (`player.avatar:beyonder`, `player.avatar:ape`,
-`player.avatar:bull`, `player.avatar:bear`). Use another character only when
-the creator names one, and never build the hero from shapes; creatures the
-library lacks may be (contract section 5c). Every genre starter already plays
-the player's avatar. Other players are their own avatars too: everyone in a
+`player.avatar:bull`, `player.avatar:bear`). The template and every genre
+starter already play it (`src/scene.ts`): a stand-in from the first frame, the
+avatar once it loads, and a look the player saves mid-game swapped in on
+`onAvatarChange`. A character the creator names (a ninja, a cat, a knight, a
+robot) is not a mascot: the player's avatar plays that role, with a costume,
+props and a name if you like. `kind: 'mascot'` is only for a game about one
+specific established character of its own (a brand's mascot, like the penguin
+or the fox), or when the creator insists the hero must not be the player's
+avatar; `kind: 'vehicle'` only when the player controls a vehicle, not a
+character. Either keeps its own hero and says so in the config, with a
+reason: `defineSoloGame({ ..., hero: { kind: 'mascot', reason: 'Pip the
+penguin is the game' } })`; a character hero that is neither is refused at
+listing (`GAME_HERO_NOT_AVATAR`), and a declaration shows the reviewer its
+kind and reason (`GAME_HERO_DECLARED`). Never build the hero
+from shapes; creatures the library lacks may be (contract section 5c).
+Enemies, other characters and crowds are the game's own. Other players are
+their own avatars too: everyone in a
 live room with `loadRoomAvatars({ crowd: true })` (each other player in one
 draw call), a duel's opponent with `loadOpponentAvatar()`; bots are drawn the
 game's own way. Never hand out the platform's other looks: a game may show
@@ -100,10 +113,13 @@ The scaffold copies the template, sets `<title>`, writes
 `assets/icon-source.html` and `assets/banner-source.html`.
 
 The scaffold is a complete, playable game (Tap Timing): `src/game.ts` is the
-engine, `src/App.tsx` the shell, `src/beyondplay.config.ts` the declaration
-and `smoke.driver.mjs` tells the checks how to play it. It builds and passes
-the whole ladder as scaffolded. Replace the engine and the shell with your
-game; keep their shape. `npm run dev -- games/<slug>` serves it on
+engine, `src/App.tsx` the shell, `src/scene.ts` the hero (the player's own
+avatar, drawn in 3D on a see-through canvas over the 2D game),
+`src/beyondplay.config.ts` the declaration and `smoke.driver.mjs` tells the
+checks how to play it. It builds and passes the whole ladder as scaffolded.
+Replace the engine and the shell with your game; keep their shape. A 2D game
+with no hero drops it: delete `src/scene.ts`, the lines marked `hero` in
+`src/App.tsx` and the four `player.avatar` entries in the config. `npm run dev -- games/<slug>` serves it on
 http://localhost:5173 while you work.
 
 ### 2. Declare the game
@@ -334,7 +350,7 @@ Breaking any of these ships a broken game or a rejected one.
 - [ ] No external requests in the network log beyond the platform and the template's font
 - [ ] No brand names or third-party IP; fan disclaimer present where required; no emoji
 - [ ] The asset library was searched first (`search_assets`, `add_asset` on the creator MCP); the game has a sound set and a music loop, played through `src/beyondplay-audio.ts`
-- [ ] A 3D game with a hero plays it as the player's own avatar (`loadPlayerAvatar`, every avatar kit declared in `uses`, a stand-in until it loads, one fixed hitbox), unless the creator named another character
+- [ ] A 3D game with a character hero plays it as the player's own avatar (`loadPlayerAvatar`, every avatar kit declared in `uses`, a stand-in until it loads, a new look swapped in on `onAvatarChange`, one fixed hitbox), or, only for a game about one established character of its own or a vehicle the player controls, declares it with a reason (`hero: { kind, reason }`); a character the creator named is the avatar in that role
 - [ ] 3D characters and their moves come from the library (`src/beyondplay-characters.ts`, contract section 5c), loaded from the asset host; no model or clip of the library is copied into the game
 - [ ] A BeyondPlay avatar (a Beyonder in one of its colours, the ape, the platform bull or bear, each in one of its whole looks) or a holder's COBI bull with its wearables comes from `src/avatar-kit.ts` (contract section 5c), never assembled by hand; clothes go only on the body whose wardrobe holds them, and never on a Beyonder.
 - [ ] Every asset and track is owned, CC0 or commercially licensed, and named in `CREDITS.md`; audio unlocks on a gesture

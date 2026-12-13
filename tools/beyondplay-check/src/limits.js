@@ -38,4 +38,5 @@ export const DOCS = {
   playbookAudio: 'beyondplay-skills skills/beyondplay-game/references/assets-and-audio.md',
   smoke: 'beyondplay-skills skills/beyondplay-game/references/smoke-ladder.md',
   display: 'beyondplay-skills docs/display.md; skills/beyondplay-game/references/contract.md > 3. dist/beyondplay.json',
+  hero: "beyondplay-skills skills/beyondplay-game/references/contract.md > The hero: the player's own avatar; the avatars playbook (.beyondplay/playbooks/avatars.md)",
 };

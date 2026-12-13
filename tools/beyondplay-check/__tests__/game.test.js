@@ -388,7 +388,7 @@ describe('beyondplay-check game', () => {
     expect(issue(r, 'GAME_CAPABILITY_UNDECLARED')).toMatchObject({ severity: 'error', tier: 'listing', path: 'src/App.tsx' });
     expect(issue(r, 'GAME_CAPABILITY_UNDECLARED').message).toContain('player.save');
     const config = join(dir, 'src/beyondplay.config.ts');
-    writeFileSync(config, readFileSync(config, 'utf8').replace("uses: ['share']", "uses: ['share', 'player.save']"));
+    writeFileSync(config, readFileSync(config, 'utf8').replace(/^  uses: \['share'/m, "  uses: ['share', 'player.save'"));
     r = await checkGame(dir, { template: TEMPLATE });
     expect(codes(r)).not.toContain('GAME_CAPABILITY_UNDECLARED');
     expect(codes(r)).not.toContain('GAME_CAPABILITY_UNKNOWN');
@@ -410,7 +410,8 @@ describe('beyondplay-check game', () => {
   const configWithUses = (uses) => `import { defineChallenge, defineSoloGame } from './beyondplay-kit';\nexport const challenge = defineChallenge({ metricLabel: 'Score', seed: true, minValue: 0, maxValue: 1500 });\nexport const game = defineSoloGame({ challenge, uses: ${uses} });\n`;
 
   it('a declared collection satisfies request(\'player.items\'), and the fact keeps the declared entry', async () => {
-    writeFileSync(join(dir, 'src/beyondplay.config.ts'), configWithUses("['share', 'player.items:cobi']"));
+    // The template's hero is the player's avatar, so its config keeps the avatar kits (GAME_HERO_NOT_AVATAR).
+    writeFileSync(join(dir, 'src/beyondplay.config.ts'), configWithUses("['share', 'player.items:cobi', 'player.avatar:beyonder', 'player.avatar:ape', 'player.avatar:bull', 'player.avatar:bear']"));
     append(join(dir, 'src/App.tsx'), ITEMS_REQUEST);
     const r = await checkGame(dir, { template: TEMPLATE });
     expect(codes(r)).not.toContain('GAME_CAPABILITY_UNDECLARED');
