@@ -539,13 +539,25 @@ const anim = new Animator(ape.root, clips, {
 const bullClips = await clipsFor({ id: 'bull', root: bull.root }, ['idle', 'sit', 'wave']);
 ```
 
-- Characters: `ape`, `beyonder-pink`, `beyonder-green`, and `bull` (its body is the kit, `src/cobi-kit.ts`).
-- Moves, the same names for every character: idle, walk, run, jump, sit, sit-down, stand-up, fall,
-  land, glide, wave, point, clap, cheer. Each character has its own file for each; a move plays on the
-  character it was made for. Dances that play on any of them: backflip, victory, dance-hiphop,
-  dance-samba, dance-slide, dance-ymca.
-- Moves play in place. The two sit transitions travel: the distance is in the move's record
-  (`meta.travel`), so the game can move the character with it.
+- Characters: `ape`, `beyonder-pink`, `beyonder-green`; the five bears (`bear-karate-panda`,
+  `bear-street-teddy`, `bear-lava-beach`, `bear-caveman-brute`, `bear-zombie-pirate`); the eighteen
+  dressed apes (`ape-01` to `ape-18`); the five bulls (`bull-01` to `bull-05`); and `bull` (its body is
+  the kit, `src/cobi-kit.ts`). The Beyonders, dressed apes, bulls and bears also come as a light version
+  for crowds (`<id>-lite`: the same bones and moves, fewer triangles).
+- Moves, the same names for every character:
+  - everyday: idle, walk, run, jump, sit, sit-down, stand-up, fall, land, glide, wave, point, clap, cheer;
+  - played once: die (falls backwards and stays down), hit, stunned (falls down dazed and stays down),
+    get-up, punch, kick, slash, throw, cast, block, dodge, roll, slide, pick-up;
+  - loops: crouch, crouch-walk, walk-back, strafe-left, strafe-right, push, carry.
+
+  There is no shooting move. Each character has its own file for each; a move plays on the character it
+  was made for. A bear, a dressed ape or a bull plays its family's set (the catalogue lists them under
+  `bear`, `ape-kit` and `bull`, its `meta.movesFrom`), and `clipsFor` finds it through the character:
+  pass the loaded character itself, never a hand-made `{ id }` for a library character. Dances that play
+  on any of them: backflip, victory, dance-hiphop, dance-samba, dance-slide, dance-ymca.
+- Moves play in place, except: the two sit transitions travel by a distance in the move's record
+  (`meta.travel`), so the game can move the character with it; die and get-up keep their own travel
+  (`meta.inPlace` false).
 - The loader finds the files through the library's index, so a character or move added to the library
   is there for every game with no change to the template.
 
