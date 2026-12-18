@@ -73,6 +73,19 @@ export type { LookCard, LookUnlockResult, ShopWindow };
 /** The look every player has until they choose, and the one a game shows when no host answers. */
 export const DEFAULT_AVATAR: PlayerAvatar = { kit: 'beyonder', id: 'beyonder-pink', look: { preset: 'pink' }, source: 'default', model: null };
 
+/**
+ * Each kit's own default: the look the platform gives a player who has not chosen one in that kit (its free look), as
+ * the avatar kit builds it, with its library character behind it (shown where the avatar kit cannot build). A game
+ * that asks for one kit (`loadPlayerAvatar({ kit: 'bull' })`) shows this one when no host answers and it names no
+ * fallback, and when the fallback it names cannot load. Leave `fallback` out and the right one is shown.
+ */
+export const KIT_DEFAULTS: Readonly<Record<string, PlayerAvatar>> = {
+  beyonder: { ...DEFAULT_AVATAR, avatarKit: { body: 'beyonder-f', look: 'pink' } },
+  bull: { kit: 'bull', id: 'bull-01', look: { preset: 'bull-01' }, source: 'default', model: null, avatarKit: { body: 'bull', look: 'bull-01' } },
+  bear: { kit: 'bear', id: 'bear-street-teddy', look: { preset: 'street-teddy' }, source: 'default', model: null, avatarKit: { body: 'bear', look: 'street-teddy' } },
+  ape: { kit: 'ape', id: 'ape-01', look: { preset: 'ape-01' }, source: 'default', model: null, avatarKit: { body: 'ape', look: 'ape-01' } },
+};
+
 export interface LoadedAvatar {
   /** The host's answer (or the default look). */
   avatar: PlayerAvatar;
@@ -98,7 +111,10 @@ export interface LoadAvatarOptions {
   lite?: boolean;
   /** How long to wait for the host before showing the default look (ms). */
   timeoutMs?: number;
-  /** The look to show when no host answers (DEFAULT_AVATAR when absent). */
+  /** The look to show when no host answers. Leave it out: the kit asked for shows its own default (KIT_DEFAULTS), and a
+   *  game that asks for no kit the pink Beyonder. If given, `id` is a library character ('bull-01', 'ape-07',
+   *  'bear-street-teddy', 'beyonder-pink'), never a kit's name ('bull', 'bear' and 'beyonder' are not characters); one
+   *  that cannot load gives way to the kit's default. */
   fallback?: PlayerAvatar;
 }
 
@@ -183,14 +199,28 @@ export async function loadAvatar(avatar: PlayerAvatar, opts: { lite?: boolean } 
   return { avatar, character, moves, clips: (names) => clipsFor({ id: moves, root: character.root }, names) };
 }
 
-/** The player's avatar, loaded (the default look when no host answers or its character fails to load). */
+/** The player's avatar, loaded: the host's answer, else the game's fallback, else the kit's own default, else the pink
+ *  Beyonder; each tried in turn when the one before it cannot load. Rejects only when none can (the library is out of
+ *  reach): keep the stand-in then. */
 export async function loadPlayerAvatar(opts: LoadAvatarOptions = {}): Promise<LoadedAvatar> {
-  const avatar = (await ask(opts)) ?? opts.fallback ?? DEFAULT_AVATAR;
-  try {
-    return await loadAvatar(avatar, opts);
-  } catch {
-    return loadAvatar(opts.fallback ?? DEFAULT_AVATAR, opts);
+  const answer = await ask(opts);
+  const kit = opts.kit ?? opts.fallback?.kit ?? answer?.kit ?? 'beyonder';
+  const chain: PlayerAvatar[] = [];
+  for (const a of [answer, opts.fallback, KIT_DEFAULTS[kit], DEFAULT_AVATAR]) {
+    if (a && !chain.includes(a)) chain.push(a);
   }
+  let last: unknown = null;
+  for (const [i, avatar] of chain.entries()) {
+    try {
+      const loaded = await loadAvatar(avatar, opts);
+      // Falling back to the game's own fallback is what it asked for; past it, say why (a draft shows it in the console).
+      if (i > 0 && avatar !== opts.fallback) console.warn(`beyondplay-avatar: ${chain[i - 1].id} could not load (${String(last)}); showing ${avatar.id}.`);
+      return loaded;
+    } catch (error) {
+      last = error;
+    }
+  }
+  throw last;
 }
 
 /** Called with the player's new avatar, loaded, when they save another look while the game runs (in `kit` when

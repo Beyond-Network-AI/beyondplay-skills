@@ -430,13 +430,18 @@ same way.
 - Declare every avatar kit, so the player shows as whatever they chose: `uses: ['player.avatar:beyonder',
   'player.avatar:ape', 'player.avatar:bull', 'player.avatar:bear']` on `defineSoloGame`. Without it the
   platform answers nothing and every player gets the pink Beyonder.
-- `loadPlayerAvatar({ fallback })` (`src/beyondplay-avatar.ts`), after the first frame: draw a stand-in
+- `loadPlayerAvatar()` (`src/beyondplay-avatar.ts`), after the first frame: draw a stand-in
   until it arrives, keep the stand-in if it never does, and never hold `bp_ready` for it. A look the
   player saves while the game runs arrives through `onAvatarChange` (`src/beyondplay-platform.ts`):
   load it with `loadAvatar` and give every look a ticket when it is asked for, so a slow load that
   finishes after a newer one is dropped. Swap in one step, and release a look (`kitAvatar?.release()`)
-  once its replacement is on screen and when the hero goes. A local run shows the `fallback` (the pink
-  Beyonder without one); the platform answers only a published game.
+  once its replacement is on screen and when the hero goes. Where no host answers (a local run, a
+  draft opened on its own), it shows a default: the kit's own free look for a game that asks for one
+  kit (`loadPlayerAvatar({ kit: 'bull' })` shows `bull-01`; `KIT_DEFAULTS` lists them), the pink
+  Beyonder otherwise.
+- Leave `fallback` out: the default is already right. If a game names one, its `id` is a library
+  character (`bull-01`, `ape-07`, `bear-street-teddy`, `beyonder-pink`), never a kit's name: `bull`,
+  `bear` and `beyonder` are not characters. One that cannot load gives way to the kit's default.
 
 ```ts
 let asked = 0, shown = 0;
@@ -451,7 +456,7 @@ onAvatarChange((avatar) => {
   void loadAvatar(avatar).then((next) => show(next, ticket)).catch(() => {});
 });
 const ticket = ++asked;
-loadPlayerAvatar({ fallback: LOCAL }).then((me) => show(me, ticket)).catch(() => {}); // the stand-in stays
+loadPlayerAvatar().then((me) => show(me, ticket)).catch(() => {}); // the stand-in stays
 ```
 
 - A character the creator names (a ninja, a cat, a knight, a robot) is not a mascot: the player's
