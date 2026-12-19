@@ -36,7 +36,7 @@ export const game = defineSoloGame({
 // Phone and desktop (docs/display.md). Every listed game plays on both: one thumb
 // on a phone, keys on a desktop. A phone-only game publishes unlisted but is not
 // listed (DISPLAY_PHONE_ONLY). This one is portrait, so a desktop shows it in a
-// phone-shaped box, and Space or Enter taps. A game whose view adapts to a wide
+// 9:16 box, and Space or Enter taps. A game whose view adapts to a wide
 // screen declares orientation: 'any' (src/viewport.ts); bind each verb's keys
 // with bindKeys from src/keys.ts, and npm run smoke:keys proves them.
 export const display = defineDisplay({

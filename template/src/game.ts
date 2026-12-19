@@ -13,7 +13,9 @@
 //   - A trajectory hash folds the visible state every step; the seed smoke
 //     compares it across two separate loads.
 
-export const DESIGN_W = 400;
+// The logical space, 9:16: the shape of a Short or a Reel and of the desktop stage's portrait box.
+// The shell fits it to any window and paints the backdrop out to the edges (App.tsx).
+export const DESIGN_W = 360;
 export const DESIGN_H = 640;
 export const DT = 1 / 120;
 export const ROUNDS = 10;
