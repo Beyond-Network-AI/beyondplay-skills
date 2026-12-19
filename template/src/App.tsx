@@ -131,20 +131,18 @@ export default function App() {
     });
 
     const draw = (dtSec: number) => {
+      // Backdrop: one gradient over the whole canvas, the bands beside or above the design space
+      // included, so a window of any shape shows no seam where the design space ends.
       ctx.setTransform(1, 0, 0, 1, 0, 0);
-      ctx.fillStyle = '#0b1020';
+      const grad = ctx.createLinearGradient(0, 0, 0, canvas.height);
+      grad.addColorStop(0, '#15204a');
+      grad.addColorStop(1, '#0b1020');
+      ctx.fillStyle = grad;
       ctx.fillRect(0, 0, canvas.width, canvas.height);
       const jitter = shake > 0 ? (g.cosmeticRng() - 0.5) * shake : 0;
       ctx.setTransform(view.scale, 0, 0, view.scale, view.offX + jitter, view.offY);
       shake = Math.max(0, shake - dtSec * 30);
       flash = Math.max(0, flash - dtSec * 3);
-
-      // Backdrop
-      const grad = ctx.createLinearGradient(0, 0, 0, DESIGN_H);
-      grad.addColorStop(0, '#15204a');
-      grad.addColorStop(1, '#0b1020');
-      ctx.fillStyle = grad;
-      ctx.fillRect(0, 0, DESIGN_W, DESIGN_H);
 
       // The bar, the zone, the marker
       const barY = DESIGN_H * 0.5;

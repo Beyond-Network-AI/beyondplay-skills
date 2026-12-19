@@ -25,7 +25,8 @@ Games live or die on phones. Every rule below has broken a shipped game once.
 
 ## Viewport, orientation and devices
 
-- Design to a fixed logical space (flick-hoops uses 400 x 640) and scale it
+- Design to a fixed logical space, 9:16 for a portrait game (the template's
+  starter uses 360 x 640), and scale it
   uniformly to `window.innerWidth` x `window.innerHeight`, centred, with the
   backing store multiplied by `devicePixelRatio` capped at 2.
   `template/src/viewport.ts` does this: `fitDesign(readViewport(), { w, h })`.
