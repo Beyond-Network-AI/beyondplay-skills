@@ -71,7 +71,7 @@ Before you declare it, read section 9: the hosted build has to accept it.
   a wide screen, and shown in a 9:16 box on a desktop. With keys it plays on a
   desktop as it is. Design the logical space at 9:16 (the template's starter
   is 360 x 640), the shape of a Short or a Reel, and paint the backdrop to the
-  edges: hosts give a portrait game boxes from about 9:11 (a phone browser's
+  edges: hosts give a portrait game boxes from about 9:11 (a small phone's
   feed card) to 9:19.5 (a tall phone's full screen), so never assume the box
   is 9:16, and keep text and buttons inside the window at every one of them.
 - `any` only when the view adapts: a camera or field of view per aspect, a HUD

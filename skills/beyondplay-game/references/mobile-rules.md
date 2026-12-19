@@ -47,7 +47,7 @@ Games live or die on phones. Every rule below has broken a shipped game once.
   phone-only (`portrait`, `['touch', 'mouse']`, no keys): it publishes
   unlisted but is not listed (`DISPLAY_PHONE_ONLY`). The manifest always
   carries `display` and the hosts read it to lay the game out
-  (`docs/display.md`): a portrait game shows in a phone-shaped box on a
+  (`docs/display.md`): a portrait game shows in a 9:16 box on a
   desktop, an `any` game on a wide stage.
 - `portrait` when the logical space is portrait. `any` only when the view
   adapts (camera or field of view per aspect, HUD per aspect) and the render

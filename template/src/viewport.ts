@@ -5,7 +5,7 @@
 //
 // A portrait game fits one design space: fitDesign(v, { w: DESIGN_W, h: DESIGN_H }). A game that
 // declares orientation 'any' gives one view space per orientation and keeps one simulation for both:
-//   fitDesign(v, { portrait: { w: 390, h: 844 }, landscape: { w: 1280, h: 720 } })
+//   fitDesign(v, { portrait: { w: 360, h: 640 }, landscape: { w: 1280, h: 720 } })
 import { useEffect, useState } from 'react';
 
 export type ViewOrientation = 'portrait' | 'landscape';
