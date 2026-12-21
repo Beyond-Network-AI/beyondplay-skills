@@ -1,9 +1,12 @@
 // The template's hero: the player, as their own avatar (src/beyondplay-avatar.ts: the look they chose in the app, a
 // Beyonder, an ape, a bull, a bear or their own COBI bull), standing under the Tap Timing bar and reacting to each
 // tap. It draws in 3D on its own see-through canvas over the game's 2D canvas (src/App.tsx), so the 2D drawing stays
-// as it is. A stand-in shows from the first frame; the avatar loads after it (src/App.tsx calls loadCharacter once the
-// ready call is sent, and never waits for it) and swaps in when it arrives; a look the player saves while the game
-// runs swaps in the same way. The look never changes the run: the engine never sees it.
+// as it is. A stand-in shows from the first frame; the avatar loads after it and swaps in when it arrives; a look the
+// player saves while the game runs swaps in the same way. Play waits for the avatar (src/App.tsx declares it with
+// lifecycle.need), up to the lifecycle's loading timeout: a load still going then, or one that fails, shows the kit's
+// neutral figure instead (showFallback, fallbackAvatar from src/beyondplay-avatar.ts), so no run is played with the
+// stand-in, and the player's own still swaps in if it comes later. The look never changes the run: the engine never
+// sees it.
 //
 // The genre starters (npm run new-game -- <slug> "Name" --starter runner) replace this file with their own scene, built
 // the same way.
@@ -19,7 +22,7 @@
 // defineSoloGame({ ..., hero: { kind: 'mascot', reason: 'Pip the penguin is the game' } }).
 import * as THREE from 'three';
 import { Animator } from './beyondplay-anim';
-import { DEFAULT_AVATAR, loadAvatar, loadPlayerAvatar, type LoadedAvatar } from './beyondplay-avatar';
+import { DEFAULT_AVATAR, fallbackAvatar, loadAvatar, loadPlayerAvatar, type LoadedAvatar } from './beyondplay-avatar';
 import { onAvatarChange, type PlayerAvatar } from './beyondplay-platform';
 
 // Where no host answers (a local run, the creator's preview), the pink Beyonder, built by the avatar kit like every
@@ -78,7 +81,14 @@ export class HeroScene {
     this.camera.updateProjectionMatrix();
   }
 
-  /** Load the player's avatar and its moves. Safe to fail: the stand-in stays. */
+  /** The kit's neutral figure in place of the stand-in, when the player's avatar is late or cannot load. It takes no
+   *  ticket of its own, so the player's look still replaces it when it arrives. */
+  showFallback(): void {
+    if (this.me || this.disposed) return;
+    void this.show(fallbackAvatar(), 0);
+  }
+
+  /** Load the player's avatar and its moves. Safe to fail: the neutral figure takes the stand-in's place. */
   async loadCharacter(): Promise<void> {
     // They saved another look and came back to the running game: swap it in. A look takes its ticket when it is
     // asked for, so a slow first load that finishes late never replaces a newer look.
@@ -91,7 +101,7 @@ export class HeroScene {
     try {
       await this.show(await loadPlayerAvatar({ fallback: LOCAL }), ticket);
     } catch {
-      /* offline, or the asset host did not answer: the stand-in stays */
+      this.showFallback(); // offline, or the asset host did not answer
     }
   }
 

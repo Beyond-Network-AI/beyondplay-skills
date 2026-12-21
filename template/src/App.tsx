@@ -4,7 +4,8 @@ import { challenge, display } from './beyondplay.config';
 import { getMatch } from './beyondplay-kit';
 import { haptic } from './haptics';
 import { can, onCapabilities, request } from './beyondplay-platform';
-import { EndCard, Hud, HudRow, Meter, Stat } from './beyondplay-hud';
+import { CUES, EndCard, FirstPlayCue, Hud, HudRow, Meter, Stat, type CuePoint } from './beyondplay-hud';
+import { SAFE_OPENING_MS, lifecycle, registerTestHook } from './beyondplay-lifecycle';
 import { fitDesign, watchViewport } from './viewport';
 import { bindKeys } from './keys';
 import { HeroScene } from './scene'; // hero
@@ -12,11 +13,18 @@ import { HeroScene } from './scene'; // hero
 // The shell: one canvas, the hero over it, a HUD, an end card. It converts real
 // time into whole engine steps and draws; it never decides gameplay. Replace the
 // drawing with your game's and build what shows over it from the HUD kit
-// (./beyondplay-hud); keep the loop, the hold, the ready call, the single submit,
+// (./beyondplay-hud); keep the loop, the lifecycle calls, the single submit,
 // the replay paths and the test hook. The hero (src/scene.ts) is the player's own
 // avatar, drawn in 3D on its own canvas; a 2D game with no hero deletes the lines
 // marked `hero`, src/scene.ts and the player.avatar entries in the config.
+//
+// The lifecycle (src/beyondplay-lifecycle.ts) in five calls: need() what the first
+// screen waits for (the hero), firstFrame() after the first draw, step only while
+// running(), input() on a tap that plays, success() on the first hit. The kit's
+// end card marks the run over and its Play again starts the next one. The
+// first-play cue rings the gold zone until the first hit.
 const DT_MS = DT * 1000;
+const SAFE_STEPS = Math.round(SAFE_OPENING_MS / 1000 / DT); // the safe opening, in engine steps
 
 interface Spark { x: number; y: number; vx: number; vy: number; life: number }
 
@@ -24,6 +32,7 @@ export default function App() {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const heroRef = useRef<HTMLCanvasElement>(null); // hero
   const resetRef = useRef<() => void>(() => {});
+  const zoneRef = useRef<() => CuePoint | null>(() => null); // where the gold zone is on screen, for the cue
   const [score, setScore] = useState(0);
   const [round, setRound] = useState(0);
   const [over, setOver] = useState<null | { score: number; hits: number; perfects: number }>(null);
@@ -51,6 +60,7 @@ export default function App() {
       onScoreChange: (s) => { setScore(s); challenge.progress(s); },
       onRoundChange: (r) => setRound(r),
       onHit: (_points, perfect) => {
+        lifecycle.success(); // the first hit clears the first-play cue
         flash = 1;
         hero?.event(perfect ? 'perfect' : 'hit'); // hero
         haptic(perfect ? 'success' : 'impact-light');
@@ -76,48 +86,45 @@ export default function App() {
     resetRef.current = reset;
     (window as any).BeyondPlay?.on?.('play_again', reset);
 
-    if (testMode) {
-      (window as any).__bpTest = {
-        tapAtStep: (step: number) => g.tapAtStep(step),
-        tick: (n: number) => { for (let i = 0; i < n; i++) g.stepOnce(); },
-        state: () => ({
-          phase: g.phase,
-          score: g.score,
-          round: g.round,
-          step: g.step,
-          roundStep: g.roundStep,
-          roundSteps: ROUND_STEPS,
-          hash: g.hash,
-          plan: g.rounds.map((r) => [Math.round(r.zoneStart * 1000), Math.round(r.zoneWidth * 1000), Math.round(r.speed * 10)]),
-        }),
-        perf: () => hero?.perf() ?? { calls: 0, triangles: 0 }, // hero: its draw calls and triangles, for the performance check
-        reset,
-      };
-    }
+    // The test hook, only under ?bp_test=1 (registerTestHook does nothing in play). setScore and endRun let the
+    // platform's checks show a five-digit score on a phone and reach the end card.
+    registerTestHook({
+      tapAtStep: (step: number) => g.tapAtStep(step),
+      tick: (n: number) => { for (let i = 0; i < n; i++) g.stepOnce(); },
+      setScore: (n: number) => g.forceScore(n),
+      endRun: () => g.endNow(),
+      state: () => ({
+        phase: g.phase,
+        score: g.score,
+        round: g.round,
+        step: g.step,
+        roundStep: g.roundStep,
+        roundSteps: ROUND_STEPS,
+        hash: g.hash,
+        plan: g.rounds.map((r) => [Math.round(r.zoneStart * 1000), Math.round(r.zoneWidth * 1000), Math.round(r.speed * 10)]),
+      }),
+      perf: () => hero?.perf() ?? { calls: 0, triangles: 0 }, // hero: its draw calls and triangles, for the performance check
+      reset,
+    });
 
-    // Preboot hold: the feed boots neighbour cards early. Paint, but do not run
-    // the simulation until this iframe is in the top-level viewport.
-    const live = { current: testMode };
-    try {
-      const io = new IntersectionObserver((es) => {
-        if (es.some((e) => e.isIntersecting && e.intersectionRatio >= 0.4)) { live.current = true; io.disconnect(); }
-      }, { threshold: [0, 0.4, 1] });
-      io.observe(document.documentElement);
-      if (!testMode) setTimeout(() => { if (!live.current && window.self === window.top) live.current = true; }, 1500);
-    } catch { live.current = true; }
-
-    // Input: pointer events only, captured, applied on the next step.
+    // Input: pointer events only, captured, applied on the next step. Nothing acts before Ready, while the feed card
+    // waits below the fold, or while the page is hidden (lifecycle.running(): the pre-boot hold lives there).
+    const tap = () => {
+      if (g.phase !== 'playing' || !lifecycle.running()) return;
+      lifecycle.input();
+      g.tap();
+    };
     const onPointerDown = (e: PointerEvent) => {
       e.preventDefault();
       canvas.setPointerCapture(e.pointerId);
-      if (g.phase === 'playing' && live.current) g.tap();
+      tap();
     };
     canvas.addEventListener('pointerdown', onPointerDown);
     // Keys on a desktop: the verbs declared in src/beyondplay.config.ts (display.keys), an addition to touch.
-    const unbindKeys = bindKeys(display.keys, { tap: (down) => { if (down && g.phase === 'playing' && live.current) g.tap(); } });
+    const unbindKeys = bindKeys(display.keys, { tap: (down) => { if (down) tap(); } });
 
     // Fit the design space to the viewport (letterboxed), device pixel ratio capped at 2 (src/viewport.ts).
-    const view = { scale: 1, offX: 0, offY: 0 };
+    const view = { scale: 1, offX: 0, offY: 0, dpr: 1 }; // the fit, in canvas pixels (CSS pixels times dpr)
     const unwatchViewport = watchViewport((v) => {
       canvas.width = Math.round(v.w * v.dpr);
       canvas.height = Math.round(v.h * v.dpr);
@@ -127,8 +134,19 @@ export default function App() {
       view.scale = fit.scale;
       view.offX = fit.offX;
       view.offY = fit.offY;
+      view.dpr = v.dpr;
       hero?.resize(v.w, v.h); // hero
     });
+
+    // The gold zone's centre on screen, in CSS pixels: the first-play cue points at it.
+    const barX0 = 36, barX1 = DESIGN_W - 36;
+    zoneRef.current = () => {
+      if (g.phase !== 'playing') return null;
+      const r = g.rounds[Math.min(g.round, ROUNDS - 1)];
+      const x = view.offX + (barX0 + (barX1 - barX0) * (r.zoneStart + r.zoneWidth / 2)) * view.scale;
+      const y = view.offY + DESIGN_H * 0.5 * view.scale;
+      return { x: x / view.dpr, y: y / view.dpr };
+    };
 
     const draw = (dtSec: number) => {
       // Backdrop: one gradient over the whole canvas, the bands beside or above the design space
@@ -146,7 +164,6 @@ export default function App() {
 
       // The bar, the zone, the marker
       const barY = DESIGN_H * 0.5;
-      const barX0 = 36, barX1 = DESIGN_W - 36;
       const r = g.rounds[Math.min(g.round, ROUNDS - 1)];
       ctx.lineCap = 'round';
       ctx.lineWidth = 18;
@@ -182,24 +199,29 @@ export default function App() {
       ctx.globalAlpha = 1;
     };
 
-    // Accumulator loop: real time in, whole steps out. Test mode never steps here.
+    // Accumulator loop: real time in, whole steps out. Test mode never steps here. Nothing steps before Ready (no
+    // score, no clock while the hero loads), while the card waits below the fold, or while the page is hidden.
     let last = performance.now(); // render clock only; the engine counts steps
     let acc = 0;
     let raf = 0;
-    let readySent = false;
+    let firstDrawn = false;
     const frame = (now: number) => {
       const dtSec = Math.min(0.1, (now - last) / 1000);
       last = now;
-      if (!testMode && live.current) {
+      if (!testMode && lifecycle.running()) {
+        // The first run of a load opens safe: its first round waits for the first tap (src/game.ts).
+        if (g.step === 0) g.safeSteps = lifecycle.safe() ? SAFE_STEPS : 0;
         acc += dtSec * 1000;
         while (acc >= DT_MS) { g.stepOnce(); acc -= DT_MS; }
       }
       draw(dtSec);
       hero?.draw(dtSec); // hero
-      if (!readySent) {
-        readySent = true;
-        (window as any).BeyondPlay?.ready?.(); // after the first real draw
-        void hero?.loadCharacter(); // hero: the avatar loads after the first frame and never holds it
+      if (!firstDrawn) {
+        firstDrawn = true;
+        // hero: the avatar loads after the first frame; play waits for it, up to the loading timeout, then the
+        // kit's neutral figure stands in. A device without WebGL has no hero and nothing to wait for.
+        if (hero) lifecycle.need('avatar', hero.loadCharacter(), () => hero?.showFallback());
+        lifecycle.firstFrame(); // after the first real draw: the kit says bp_ready once what it needs has loaded
       }
       raf = requestAnimationFrame(frame);
     };
@@ -225,10 +247,13 @@ export default function App() {
           center={<Stat value={score} large />}
           wide={<Meter value={Math.min(round + 1, ROUNDS)} max={ROUNDS} label={`${Math.min(round + 1, ROUNDS)} / ${ROUNDS}`} width={160} />}
         />
+        {/* The first-play cue: rings the gold zone and taps it until the first hit (first plays in the cue's arm only). */}
+        <FirstPlayCue {...CUES.tap({ at: () => zoneRef.current(), words: 'Hit the gold', keyHint: 'Space', ring: 64 })} />
       </Hud>
       {over && (
         <EndCard
           score={over.score}
+          reason={`All ${ROUNDS} rounds played`}
           lines={[`${over.hits} hits`, `${over.perfects} perfect`]}
           onPlayAgain={() => resetRef.current()}
           // EndCard: Play again; onShare only when can('share'). A rejected request('share') is ignored.

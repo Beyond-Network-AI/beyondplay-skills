@@ -12,6 +12,13 @@
 //     same inputs reproduce the same run, hash and score on any device.
 //   - A trajectory hash folds the visible state every step; the seed smoke
 //     compares it across two separate loads.
+//
+// The safe opening (src/beyondplay-lifecycle.ts): the first run of a load
+// forgives until the player's first tap. Here the first round waits for that
+// tap instead of timing out, for at most `safeSteps` steps, while the marker
+// keeps sweeping. It is counted in steps and ends on an input, so it is part of
+// the deterministic run like any other input; the shell sets it when a run
+// starts, and the checks (?bp_test=1) never do.
 
 // The logical space, 9:16: the shape of a Short or a Reel and of the desktop stage's portrait box.
 // The shell fits it to any window and paints the backdrop out to the edges (App.tsx).
@@ -63,6 +70,9 @@ export class TapTimingGame {
   rounds: Round[] = [];
   hits = 0;
   perfects = 0;
+  /** Steps of safe opening this run (0: none). Set by the shell before the first step of the first run. */
+  safeSteps = 0;
+  private tapped = false;
   private pending = new Set<number>();
   private readonly cosmetic = mulberry32(0x9e3779b9); // never touches gameplay
 
@@ -88,6 +98,8 @@ export class TapTimingGame {
     this.hash = 2166136261;
     this.hits = 0;
     this.perfects = 0;
+    this.safeSteps = 0;
+    this.tapped = false;
     this.pending.clear();
     this.ev.onScoreChange?.(0);
     this.ev.onRoundChange?.(0);
@@ -117,8 +129,11 @@ export class TapTimingGame {
     const r = this.rounds[this.round];
     const pos = this.markerAt(this.roundStep);
 
+    // The safe opening: no round times out before the first tap (or until it runs out).
+    const waiting = !this.tapped && this.step <= this.safeSteps;
     if (this.pending.has(this.step)) {
       this.pending.delete(this.step);
+      this.tapped = true;
       const inZone = pos >= r.zoneStart && pos <= r.zoneStart + r.zoneWidth;
       if (inZone) {
         const centre = r.zoneStart + r.zoneWidth / 2;
@@ -134,7 +149,7 @@ export class TapTimingGame {
         this.ev.onMiss?.();
       }
       this.nextRound();
-    } else if (this.roundStep >= ROUND_STEPS) {
+    } else if (this.roundStep >= ROUND_STEPS && !waiting) {
       this.ev.onMiss?.();
       this.nextRound();
     }
@@ -143,6 +158,19 @@ export class TapTimingGame {
     this.fold(Math.round(pos * 10000));
     this.fold(this.score);
     this.fold(this.round);
+  }
+
+  /** Show this score as the run's (the test hook's setScore: the checks force a five-digit score on a phone). */
+  forceScore(score: number): void {
+    this.score = Math.max(0, Math.round(score));
+    this.ev.onScoreChange?.(this.score);
+  }
+
+  /** End the run now, with the score it has (the test hook's endRun: the checks reach the end card). */
+  endNow(): void {
+    if (this.phase !== 'playing') return;
+    this.phase = 'gameover';
+    this.ev.onGameOver?.(this.score);
   }
 
   private nextRound(): void {

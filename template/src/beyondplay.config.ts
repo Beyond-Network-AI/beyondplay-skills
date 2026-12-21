@@ -14,9 +14,10 @@ export const challenge = defineChallenge({
 
 // For a score-only game with no duel: `export const game = defineSoloGame({ uses: [...] });`
 // `uses` names the platform capabilities the game asks for through
-// src/beyondplay-platform.ts: request('share') on the end card, and the player's
-// avatar in every avatar kit, so the hero (src/scene.ts, loadPlayerAvatar) is
-// whatever look they chose: a Beyonder, an ape, a bull or a bear.
+// src/beyondplay-platform.ts: request('share') on the end card, the player's
+// best (player.stats: the kit's end card reads it to say "New best" right), and
+// the player's avatar in every avatar kit, so the hero (src/scene.ts,
+// loadPlayerAvatar) is whatever look they chose: a Beyonder, an ape, a bull or a bear.
 // A game that shows the player's bulls declares the collection with the capability
 // (docs/player-items.md): 'player.items:cobi'.
 // A 2D game with no hero takes the four player.avatar entries out (and src/scene.ts,
@@ -30,7 +31,7 @@ export const challenge = defineChallenge({
 // defineSoloGame({ challenge, uses: ['share'], hero: { kind: 'mascot', reason: 'Pip the penguin is the game' } }).
 export const game = defineSoloGame({
   challenge,
-  uses: ['share', 'player.avatar:beyonder', 'player.avatar:ape', 'player.avatar:bull', 'player.avatar:bear'],
+  uses: ['share', 'player.stats', 'player.avatar:beyonder', 'player.avatar:ape', 'player.avatar:bull', 'player.avatar:bear'],
 });
 
 // Phone and desktop (docs/display.md). Every listed game plays on both: one thumb

@@ -5,14 +5,15 @@ import { challenge } from './beyondplay.config';
 import { getMatch } from './beyondplay-kit';
 import { haptic } from './haptics';
 import { can, onCapabilities, request } from './beyondplay-platform';
-import { Callout, EndCard, Hearts, Hud, HudButton, HudRow, Stat } from './beyondplay-hud';
+import { Callout, CUES, EndCard, FirstPlayCue, Hearts, Hud, HudButton, HudRow, Stat } from './beyondplay-hud';
+import { lifecycle, registerTestHook } from './beyondplay-lifecycle';
 import { isMuted, loadSounds, play, setMuted, startMusic } from './beyondplay-audio';
 
 // The shell of the runner starter: one canvas, the HUD kit over it, an end card.
 // It turns real time into whole engine steps, shows what the engine reports
 // (scene, sound, haptics) and never decides gameplay. Swipe left or right to
 // change lane, up (or tap) to jump, down to slide; arrows, WASD and Space do the
-// same on a keyboard. Keep the loop, the hold, the ready call, the single
+// same on a keyboard. Keep the loop, the lifecycle calls, the single
 // submit, the replay paths and the test hook.
 const DT_MS = DT * 1000;
 const SWIPE = 24; // pixels before a drag counts as a swipe
@@ -20,12 +21,14 @@ const SWIPE = 24; // pixels before a drag counts as a swipe
 export default function App() {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const resetRef = useRef<() => void>(() => {});
+  // The first-play cue: a swipe from the runner toward the first coin ahead (where both are on screen).
+  const cueRef = useRef<{ at: () => { x: number; y: number } | null; coin: () => { x: number; y: number } | null }>({ at: () => null, coin: () => null });
   const [score, setScore] = useState(0);
   const [coins, setCoins] = useState(0);
   const [lives, setLives] = useState(LIVES);
   const [muted, setMutedState] = useState(isMuted());
   const [callout, setCallout] = useState<string | null>(null);
-  const [over, setOver] = useState<null | { score: number; coins: number; metres: number; finished: boolean }>(null);
+  const [over, setOver] = useState<null | { score: number; coins: number; metres: number; finished: boolean; reason: string }>(null);
   // canShare is can('share'), kept current by onCapabilities; EndCard gets onShare only when it is true.
   const [canShare, setCanShare] = useState(false);
   useEffect(() => onCapabilities(() => setCanShare(can('share'))), []);
@@ -39,7 +42,7 @@ export default function App() {
 
     const g = new RunnerGame(getMatch()?.seed ?? null, {
       onScoreChange: (s) => { setScore(s); challenge.progress(s); },
-      onCoin: (n) => { setCoins(n); play('coin', { volume: 0.5 }); haptic('selection'); },
+      onCoin: (n) => { lifecycle.success(); setCoins(n); play('coin', { volume: 0.5 }); haptic('selection'); }, // the first coin clears the cue
       onMove: (verb) => {
         if (verb === 'jump') { scene.event('jump'); play('jump', { volume: 0.5 }); }
         else if (verb === 'slide') { scene.event('slide'); play('slide', { volume: 0.4 }); }
@@ -52,7 +55,7 @@ export default function App() {
         play(finished ? 'win' : 'lose');
         haptic(finished ? 'success' : 'error');
         setCallout(null);
-        setOver({ score: s, coins: g.coins, metres: Math.floor(g.z), finished });
+        setOver({ score: s, coins: g.coins, metres: Math.floor(g.z), finished, reason: finished ? 'You ran the whole minute' : 'Out of lives' });
         challenge.submit(s); // exactly once per run, through the kit
       },
     });
@@ -63,7 +66,7 @@ export default function App() {
     // The test hook: the checks step the engine through tick(n) and play it through the verbs.
     if (testMode) {
       const at = (verb: Verb) => (step: number) => g.inputAtStep(step, verb);
-      (window as any).__bpTest = {
+      registerTestHook({
         leftAtStep: at('left'),
         rightAtStep: at('right'),
         jumpAtStep: at('jump'),
@@ -83,24 +86,18 @@ export default function App() {
           plan: g.rows.map((r) => [Math.round(r.z * 100), r.cells[0], r.cells[1], r.cells[2]]),
         }),
         perf: () => scene.perf(),
+        setScore: (n: number) => g.forceScore(n), // the checks show a five-digit score on a phone
+        endRun: () => g.endNow(),                 // and reach the end card
         reset,
-      };
+      });
     }
 
-    // Preboot hold: the feed boots neighbour cards early. Paint, but do not run
-    // the simulation until this iframe is in the top-level viewport.
-    const live = { current: testMode };
-    try {
-      const io = new IntersectionObserver((es) => {
-        if (es.some((e) => e.isIntersecting && e.intersectionRatio >= 0.4)) { live.current = true; io.disconnect(); }
-      }, { threshold: [0, 0.4, 1] });
-      io.observe(document.documentElement);
-      if (!testMode) setTimeout(() => { if (!live.current && window.self === window.top) live.current = true; }, 1500);
-    } catch { live.current = true; }
+    // The pre-boot hold (the feed boots neighbour cards early) lives in the lifecycle now: nothing steps or acts
+    // before Ready, while the card waits below the fold, or while the page is hidden (lifecycle.running()).
 
     // Input: pointer events first (a swipe or a tap), keys as an addition. Every
     // input is recorded and applied by the engine on its next step.
-    const act = (verb: Verb) => { if (g.phase === 'playing' && live.current) g[verb](); };
+    const act = (verb: Verb) => { if (g.phase === 'playing' && lifecycle.running()) { lifecycle.input(); g[verb](); } };
     let down: { id: number; x: number; y: number; used: boolean } | null = null;
     const onPointerDown = (e: PointerEvent) => {
       e.preventDefault();
@@ -133,6 +130,14 @@ export default function App() {
     canvas.addEventListener('pointercancel', onPointerUp);
     window.addEventListener('keydown', onKeyDown);
 
+    cueRef.current = {
+      at: () => (g.phase === 'playing' ? scene.laneOnScreen(g.lane, 1, g.z) : null),
+      coin: () => {
+        const next = g.coinList.find((c) => !c.taken && c.z > g.z + 2);
+        return next ? scene.laneOnScreen(next.lane, 0.8, next.z) : null;
+      },
+    };
+
     const resize = () => scene.resize(window.innerWidth, window.innerHeight);
     resize();
     window.addEventListener('resize', resize);
@@ -141,20 +146,20 @@ export default function App() {
     let last = performance.now(); // render clock only; the engine counts steps
     let acc = 0;
     let raf = 0;
-    let readySent = false;
+    let firstDrawn = false;
     const frame = (now: number) => {
       const dtSec = Math.min(0.1, (now - last) / 1000);
       last = now;
-      if (!testMode && live.current) {
+      if (!testMode && lifecycle.running()) {
         acc += dtSec * 1000;
         while (acc >= DT_MS) { g.stepOnce(); acc -= DT_MS; }
       }
       scene.draw(g, dtSec);
-      if (!readySent) {
-        readySent = true;
-        (window as any).BeyondPlay?.ready?.(); // after the first real draw
-        // Everything heavier loads after the first frame and never blocks play.
-        void scene.loadCharacter();
+      if (!firstDrawn) {
+        firstDrawn = true;
+        lifecycle.firstFrame(); // after the first real draw: the kit says bp_ready once the avatar is in, or at its timeout
+        // Everything heavier loads after the first frame; only the avatar holds play, and only up to the timeout.
+        lifecycle.need('avatar', scene.loadCharacter(), () => scene.showFallback()); // play waits for it, up to the timeout
         void loadSounds({
           coin: '/assets/library/sfx-core/coin/sfx-coin-cluster2.ogg',
           jump: '/assets/library/sfx-core/jump/sfx-jump-38.ogg',
@@ -197,11 +202,13 @@ export default function App() {
           </>}
         />
         <Callout text={callout} tone="danger" />
+        <FirstPlayCue {...CUES.runner({ at: () => cueRef.current.at(), toward: () => cueRef.current.coin() ?? cueRef.current.at(), keyHint: '\u2190 \u2192' })} />
       </Hud>
       {over && (
         <EndCard
           score={over.score}
           title={over.finished ? 'Finished' : 'Score'}
+          reason={over.reason}
           lines={[`${over.metres} m`, `${over.coins} coins`]}
           onPlayAgain={() => resetRef.current()}
           onShare={canShare ? () => { request('share', { score: over.score }).catch(() => {}); } : undefined}

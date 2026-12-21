@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
-import { ArenaGame, DT, HAZARD_KINDS, LIVES, RUN_SECONDS, tileAt } from './game';
+import { ArenaGame, DT, HAZARD_KINDS, LIVES, RUN_SECONDS, tileAt, type HitCause } from './game';
 import { ArenaScene } from './scene';
 import { challenge, display } from './beyondplay.config';
 import { getMatch } from './beyondplay-kit';
 import { haptic } from './haptics';
 import { can, onCapabilities, request } from './beyondplay-platform';
-import { Callout, EndCard, Hearts, Hud, HudButton, HudRow, Stat, Stick, Timer, type Tone } from './beyondplay-hud';
+import { Callout, centreOf, CUES, EndCard, FirstPlayCue, Hearts, Hud, HudButton, HudRow, Stat, Stick, Timer, type Tone } from './beyondplay-hud';
+import { lifecycle, registerTestHook } from './beyondplay-lifecycle';
 import { isMuted, loadSounds, play, setMuted, startMusic } from './beyondplay-audio';
 import { bindKeys } from './keys';
 
@@ -13,8 +14,8 @@ import { bindKeys } from './keys';
 // It turns real time into whole engine steps, shows what the engine reports
 // (scene, sound, haptics) and never decides gameplay. The stick (or a drag
 // anywhere on the arena) moves, the dash button (or a quick tap) dashes; WASD or
-// the arrows and Space or Shift do the same on a keyboard. Keep the loop, the
-// hold, the ready call, the single submit, the replay paths and the test hook.
+// the arrows and Space or Shift do the same on a keyboard. Keep the loop, the lifecycle calls,
+// the single submit, the replay paths and the test hook.
 const DT_MS = DT * 1000;
 const DEAD = 0.14;        // stick travel that counts as none
 const DRAG = 56;          // pixels of drag on the arena for a full stick
@@ -25,7 +26,10 @@ const KEY_DIR: Record<string, [number, number]> = {
   w: [0, -1], arrowup: [0, -1], s: [0, 1], arrowdown: [0, 1], a: [-1, 0], arrowleft: [-1, 0], d: [1, 0], arrowright: [1, 0],
 };
 
-interface Over { score: number; gems: number; seconds: number; wave: number; finished: boolean; best: number | null }
+/** What ended a run, by the last hit (the end card's reason line). */
+const HIT_REASON: Record<HitCause, string> = { laser: 'A laser caught you', drone: 'A drone caught you', floor: 'The floor gave way' };
+
+interface Over { score: number; gems: number; seconds: number; wave: number; finished: boolean; best: number | null; reason: string }
 
 export default function App() {
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -59,6 +63,7 @@ export default function App() {
     const g = new ArenaGame(getMatch()?.seed ?? null, {
       onScoreChange: (s) => { setScore(s); challenge.progress(s); },
       onGem: (n, x, z) => {
+        lifecycle.success(); // the first gem clears the first-play cue
         streak = g.step - lastGem < 2 / DT ? Math.min(6, streak + 1) : 0;
         lastGem = g.step;
         setGems(n);
@@ -92,7 +97,7 @@ export default function App() {
         play(record ? 'record' : finished ? 'win' : 'lose', { volume: 0.8 });
         haptic(finished || record ? 'success' : 'error');
         setCallout(null);
-        setOver({ score: s, gems: g.gems, seconds: Math.floor(g.step * DT), wave: g.wave + 1, finished, best });
+        setOver({ score: s, gems: g.gems, seconds: Math.floor(g.step * DT), wave: g.wave + 1, finished, best, reason: finished ? 'You outlasted the arena' : HIT_REASON[g.lastHit ?? 'laser'] });
         challenge.submit(s); // exactly once per run, through the kit
       },
     });
@@ -101,7 +106,6 @@ export default function App() {
     const held = new Map<string, [number, number]>(); // physical key -> its direction, while down
     let stick: [number, number] = [0, 0];
     let fromKeys = false;
-    const live = { current: testMode };
     const sendMove = () => {
       let x = stick[0], z = stick[1];
       if (fromKeys) {
@@ -110,7 +114,9 @@ export default function App() {
         const m = Math.hypot(x, z);
         if (m > 0) { x /= m; z /= m; }
       }
-      if (g.phase === 'playing' && live.current) g.move(x, z);
+      if (g.phase !== 'playing' || !lifecycle.running()) return;
+      if (x || z) lifecycle.input();
+      g.move(x, z);
     };
     const moveStick = (x: number, y: number) => {
       const m = Math.hypot(x, y);
@@ -118,7 +124,7 @@ export default function App() {
       fromKeys = false;
       sendMove();
     };
-    const dash = () => { if (g.phase === 'playing' && live.current) g.dash(); };
+    const dash = () => { if (g.phase === 'playing' && lifecycle.running()) { lifecycle.input(); g.dash(); } };
     stickRef.current = moveStick;
     dashRef.current = dash;
 
@@ -128,7 +134,7 @@ export default function App() {
 
     // The test hook: the checks step the engine through tick(n) and play it through the verbs.
     if (testMode) {
-      (window as any).__bpTest = {
+      registerTestHook({
         moveAtStep: (step: number, x: number, z: number) => g.moveAtStep(step, x, z),
         dashAtStep: (step: number) => g.dashAtStep(step),
         tick: (n: number) => { for (let i = 0; i < n; i++) g.stepOnce(); },
@@ -157,19 +163,14 @@ export default function App() {
           plan: g.plan.map((h) => [h.at, HAZARD_KINDS.indexOf(h.kind), Math.round(h.a * 1000), h.dir, h.count]),
         }),
         perf: () => scene.perf(),
+        setScore: (n: number) => g.forceScore(n), // the checks show a five-digit score on a phone
+        endRun: () => g.endNow(),                 // and reach the end card
         reset,
-      };
+      });
     }
 
-    // Preboot hold: the feed boots neighbour cards early. Paint, but do not run
-    // the simulation until this iframe is in the top-level viewport.
-    try {
-      const io = new IntersectionObserver((es) => {
-        if (es.some((e) => e.isIntersecting && e.intersectionRatio >= 0.4)) { live.current = true; io.disconnect(); }
-      }, { threshold: [0, 0.4, 1] });
-      io.observe(document.documentElement);
-      if (!testMode) setTimeout(() => { if (!live.current && window.self === window.top) live.current = true; }, 1500);
-    } catch { live.current = true; }
+    // The pre-boot hold (the feed boots neighbour cards early) lives in the lifecycle now: nothing steps or acts
+    // before Ready, while the card waits below the fold, or while the page is hidden (lifecycle.running()).
 
     // Input: pointer events first. A drag anywhere on the arena is a stick from where the thumb landed; a quick tap
     // is a dash (a second thumb can tap while the first one steers). The HUD's stick and button take their own touches.
@@ -218,13 +219,13 @@ export default function App() {
     let last = performance.now(); // render clock only; the engine counts steps
     let acc = 0;
     let raf = 0;
-    let readySent = false;
+    let firstDrawn = false;
     let shownCd = 0;
     let shownLeft = RUN_SECONDS;
     const frame = (now: number) => {
       const dtSec = Math.min(0.1, (now - last) / 1000);
       last = now;
-      if (!testMode && live.current) {
+      if (!testMode && lifecycle.running()) {
         acc += dtSec * 1000;
         while (acc >= DT_MS) { g.stepOnce(); acc -= DT_MS; }
       }
@@ -237,11 +238,11 @@ export default function App() {
         if (secs < shownLeft && secs <= 5 && secs > 0 && g.phase === 'playing') play('tick', { volume: 0.45 });
         shownLeft = secs; setLeft(secs);
       }
-      if (!readySent) {
-        readySent = true;
-        (window as any).BeyondPlay?.ready?.(); // after the first real draw
-        // Everything heavier loads after the first frame and never blocks play.
-        void scene.loadCharacter();
+      if (!firstDrawn) {
+        firstDrawn = true;
+        lifecycle.firstFrame(); // after the first real draw: the kit says bp_ready once the avatar is in, or at its timeout
+        // Everything heavier loads after the first frame; only the avatar holds play, and only up to the timeout.
+        lifecycle.need('avatar', scene.loadCharacter(), () => scene.showFallback()); // play waits for it, up to the timeout
         request('player.stats').then((stats) => {
           if (stats && typeof stats.best === 'number') bestRef.current = Math.max(bestRef.current ?? stats.best, stats.best);
         }).catch(() => { /* signed out, or no host: no best to show */ });
@@ -304,11 +305,13 @@ export default function App() {
           right={<HudButton icon="dash" label="Dash" size={64} lit cooldown={dashCd} keyHint="Space" onPress={() => dashRef.current()} />}
         />
         <Callout text={callout?.text ?? null} tone={callout?.tone ?? 'lit'} />
+        <FirstPlayCue {...CUES.racer({ at: () => centreOf('[data-bp="stick"]'), words: 'Move', keyHint: 'WASD' })} />
       </Hud>
       {over && (
         <EndCard
           score={over.score}
           title={over.finished ? 'Survived' : 'Score'}
+          reason={over.reason}
           best={over.best}
           lines={lines}
           onPlayAgain={() => resetRef.current()}

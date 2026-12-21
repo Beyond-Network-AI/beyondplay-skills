@@ -201,6 +201,20 @@ export class RunnerGame {
     this.ev.onGameOver?.(this.score, finished);
   }
 
+  /** The test hook's setScore: show this score as the run's until the next step (the checks force a five-digit
+   *  score on a phone to look for overlap). Never called in play. */
+  forceScore(score: number): void {
+    this.score = Math.max(0, Math.round(score));
+    this.ev.onScoreChange?.(this.score);
+  }
+
+  /** The test hook's endRun: end the run now, as a loss would, with the score it has (the checks reach the end card).
+   *  Never called in play. */
+  endNow(): void {
+    if (this.phase !== 'playing') return;
+    this.end(false);
+  }
+
   stepOnce(): void {
     if (this.phase !== 'playing') return;
     this.step += 1;
