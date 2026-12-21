@@ -725,8 +725,16 @@ function CueMark({ at, gesture = 'tap', toward = 'up', words, keyHint, ring, tar
       const area = w * h + travel + (ring ?? 0) * (ring ?? 0);
       const fit = Math.min(scale, area > 0 ? Math.sqrt((CUE_MAX_SHARE * 0.9 * vw * vh) / area) : scale);
       const ringD = (ring ?? 0) * fit;
-      // Low on the screen the cue stands above its point, the hand pointing down; elsewhere below it.
-      const flip = p.y > vh * 0.62;
+      // Which way a swipe goes, toward a direction or a point.
+      const dir = gesture !== 'swipe' ? null : typeof spec.current.toward === 'string' ? DIRS[spec.current.toward] : (() => {
+        const q = pointOf(spec.current.toward);
+        if (!q) return DIRS.up;
+        const dx = q.x - p.x, dy = q.y - p.y, d = Math.hypot(dx, dy) || 1;
+        return { x: dx / d, y: dy / d };
+      })();
+      // Low on the screen the cue stands above its point, the hand pointing down; elsewhere below it. A swipe keeps
+      // its words on the side it moves away from, so the hand never crosses them.
+      const flip = dir ? dir.y > 0.3 : p.y > vh * 0.62;
       el.style.flexDirection = flip ? 'column-reverse' : 'column';
       el.dataset.bpFlip = flip ? '1' : '0';
       const tipX = keys ? w / 2 : w / 2 - 22 + (flip ? 30 : 14);
@@ -750,13 +758,7 @@ function CueMark({ at, gesture = 'tap', toward = 'up', words, keyHint, ring, tar
         ringEl.current.style.transform = `translate(${Math.round(p.x - ringD / 2)}px, ${Math.round(p.y - ringD / 2)}px)`;
         ringEl.current.style.opacity = '1';
       }
-      if (hand.current && gesture === 'swipe') {
-        const dir = typeof spec.current.toward === 'string' ? DIRS[spec.current.toward] : (() => {
-          const q = pointOf(spec.current.toward);
-          if (!q) return DIRS.up;
-          const dx = q.x - p.x, dy = q.y - p.y, d = Math.hypot(dx, dy) || 1;
-          return { x: dx / d, y: dy / d };
-        })();
+      if (hand.current && dir) {
         const reach = 64;
         hand.current.style.setProperty('--bp-cue-dx', `${Math.round(dir.x * reach)}px`);
         hand.current.style.setProperty('--bp-cue-dy', `${Math.round(dir.y * reach)}px`);

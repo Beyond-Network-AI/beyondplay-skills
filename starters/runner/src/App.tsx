@@ -21,7 +21,7 @@ const SWIPE = 24; // pixels before a drag counts as a swipe
 export default function App() {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const resetRef = useRef<() => void>(() => {});
-  // The first-play cue: a swipe from the runner toward the first coin ahead (where both are on screen).
+  // The first-play cue: a swipe from the road ahead of the runner (clear of the avatar) toward the first coin.
   const cueRef = useRef<{ at: () => { x: number; y: number } | null; coin: () => { x: number; y: number } | null }>({ at: () => null, coin: () => null });
   const [score, setScore] = useState(0);
   const [coins, setCoins] = useState(0);
@@ -131,7 +131,7 @@ export default function App() {
     window.addEventListener('keydown', onKeyDown);
 
     cueRef.current = {
-      at: () => (g.phase === 'playing' ? scene.laneOnScreen(g.lane, 1, g.z) : null),
+      at: () => (g.phase === 'playing' ? scene.laneOnScreen(g.lane, 0.2, g.z + 9) : null),
       coin: () => {
         const next = g.coinList.find((c) => !c.taken && c.z > g.z + 2);
         return next ? scene.laneOnScreen(next.lane, 0.8, next.z) : null;
