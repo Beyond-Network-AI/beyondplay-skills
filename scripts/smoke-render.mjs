@@ -67,7 +67,7 @@ for (const { name, width: w, height: h } of viewports) {
   }, [minColors, Math.round(w / 2), Math.round(h / 2)]);
   if (!pixels.ok) fail(`canvas blank check failed (${pixels.reason})`);
   log(`canvas OK: ${pixels.w}x${pixels.h}, ${pixels.reason}`);
-  if (!msgs.some((m) => m.type === 'bp_ready')) log('note: no bp_ready seen by the parent yet (the shell should call BeyondPlay.ready() after the first draw)');
+  if (!msgs.some((m) => m.type === 'bp_ready')) log('note: no bp_ready seen by the parent yet (on the kit\'s lifecycle it comes at Ready, once the hero has loaded or at the loading timeout; an older shell calls BeyondPlay.ready() after the first draw)');
 
   // The driver's run to game over.
   const result = await run(frame, driver.play, { seed: 'render-seed' });

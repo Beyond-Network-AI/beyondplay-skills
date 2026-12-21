@@ -49,9 +49,15 @@ disclosure).
 
 - No start screen, no menu gate, no pause screen in front of play. The first
   frame is the game.
-- End card: final score with emphasis, a few stats, a big replay button with
-  a fixed label (the feed smoke clicks it), and the duel line when a match
-  exists.
+- End card: the kit's `EndCard`. The title and a "New best" badge side by
+  side, the final score with emphasis, what ended the run (`reason`: "The Bear
+  Storm caught you"), a few stats, and a big Play again with a fixed label
+  (the feed smoke clicks it; Enter and Space press it), and the duel line when
+  a match exists. The best it compares with is the platform's.
+- Panels (a garage, settings, a picker after game over) are the kit's `Panel`:
+  it scrolls by itself, keeps Back pinned and closes on Back, Escape or a tap
+  outside. A panel of the game's own can trap the player in a page that never
+  scrolls.
 - Settings and mode choices live in the HUD or on the end card. One shipped
   game removed its character picker entirely on the founder's word: "nobody
   chooses".
@@ -62,9 +68,11 @@ disclosure).
 
 ## Wording rules
 
-- No instruction text anywhere: not "tap to", "swipe to", "hold to",
-  "drag to", "flick to", "how to play", "instructions". Wordless icon hints
-  are fine.
+- No title screen or instruction text: not "tap to", "swipe to", "hold to",
+  "drag to", "flick to", "how to play", "instructions". The one exception is
+  the kit's first-play cue: a gesture and at most three words on the first
+  action ("Build here", "Grab it"), never an instruction sentence. In-play
+  cues are a lit control and one Callout word at the moment it matters.
 - No emoji in UI text unless asked.
 - No third-party brand names, characters, logos or product names in the
   game, its title, description, icon or banner without a written partner

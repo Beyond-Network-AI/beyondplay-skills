@@ -239,11 +239,41 @@ describe('beyondplay-check game', () => {
     rmSync(join(dir, 'src/beyondplay.config.ts'));
     for (const f of ['src/App.tsx', 'src/game.ts']) {
       const abs = join(dir, f);
-      if (existsSync(abs)) writeFileSync(abs, readFileSync(abs, 'utf8').replaceAll('__bpTest', '__nope'));
+      if (existsSync(abs)) writeFileSync(abs, readFileSync(abs, 'utf8').replaceAll('__bpTest', '__nope').replaceAll('registerTestHook', 'registerNothing'));
     }
     const r = await checkGame(dir, { template: TEMPLATE });
     expect(issue(r, 'GAME_CONFIG_MISSING')).toMatchObject({ severity: 'error', path: 'src/beyondplay.config.ts' });
     expect(issue(r, 'GAME_TEST_HOOK_MISSING')).toMatchObject({ severity: 'error' });
+  });
+
+  it('takes the kit\'s registerTestHook as the test hook, gated by the kit, and still asks it for tick, state and reset', async () => {
+    let r = await checkGame(dir, { template: TEMPLATE });
+    expect(codes(r)).not.toContain('GAME_TEST_HOOK_MISSING');
+    expect(codes(r)).not.toContain('GAME_TEST_HOOK_UNGATED');
+    const app = join(dir, 'src/App.tsx');
+    writeFileSync(app, readFileSync(app, 'utf8').replace(/\bstate: \(\) =>/, 'snapshot: () =>'));
+    r = await checkGame(dir, { template: TEMPLATE });
+    expect(issue(r, 'GAME_TEST_HOOK_INCOMPLETE')?.message).toMatch(/state/);
+  });
+
+  it('lets the kit\'s first-play cue carry its words, and still flags instruction text elsewhere', async () => {
+    append(join(dir, 'src/App.tsx'), "const cue = <FirstPlayCue {...CUES.runner({ at: player, words: 'Swipe to grab' })} />;");
+    append(join(dir, 'src/App.tsx'), "const c2 = CUES.tap({ at: zone, words: 'Tap to hit' });");
+    let r = await checkGame(dir, { template: TEMPLATE });
+    expect(codes(r)).not.toContain('GAME_INSTRUCTION_TEXT');
+    append(join(dir, 'src/App.tsx'), "const banner = <div>Swipe to dodge the bears</div>;");
+    r = await checkGame(dir, { template: TEMPLATE });
+    expect(issue(r, 'GAME_INSTRUCTION_TEXT')).toMatchObject({ severity: 'warning', tier: 'listing' });
+    expect(issue(r, 'GAME_INSTRUCTION_TEXT').remediation).toMatch(/FirstPlayCue/);
+  });
+
+  it('warns, for the reviewer, when the game\'s own code never uses the lifecycle', async () => {
+    let r = await checkGame(dir, { template: TEMPLATE });
+    expect(codes(r)).not.toContain('GAME_LIFECYCLE_UNUSED');
+    const app = join(dir, 'src/App.tsx');
+    writeFileSync(app, readFileSync(app, 'utf8').replace(/lifecycle\.(firstFrame|running|need)\(/g, 'kitless.$1('));
+    r = await checkGame(dir, { template: TEMPLATE });
+    expect(issue(r, 'GAME_LIFECYCLE_UNUSED')).toMatchObject({ severity: 'warning', tier: 'review', path: 'src/App.tsx' });
   });
 
   it('rejects a config whose declaration is wrong', async () => {

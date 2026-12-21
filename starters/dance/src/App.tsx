@@ -5,7 +5,8 @@ import { challenge, display } from './beyondplay.config';
 import { getMatch } from './beyondplay-kit';
 import { haptic } from './haptics';
 import { can, onCapabilities, request } from './beyondplay-platform';
-import { Callout, EndCard, Hud, HudButton, HudRow, Meter, Stat, setHudTheme } from './beyondplay-hud';
+import { Callout, CUES, EndCard, FirstPlayCue, Hud, HudButton, HudRow, Meter, setHudTheme, Stat } from './beyondplay-hud';
+import { lifecycle, registerTestHook } from './beyondplay-lifecycle';
 import { isMuted, loadSounds, play, setMuted, startMusic, stopMusic } from './beyondplay-audio';
 import { bindKeys } from './keys';
 
@@ -14,7 +15,7 @@ import { bindKeys } from './keys';
 // (scene, sound, haptics) and never decides gameplay. A tap on a lane (anywhere
 // above it, on a phone each lane is a quarter of the screen; two fingers for a
 // two-lane step) or its key on a keyboard (D F J K, or the arrows) plays it.
-// Keep the loop, the hold, the ready call, the single submit, the replay paths
+// Keep the loop, the lifecycle calls, the single submit, the replay paths
 // and the test hook.
 //
 // The music keeps time. The loop starts from its top on a bar line of the
@@ -56,6 +57,7 @@ interface Over { score: number; best: number | null; rank: string; accuracy: num
 export default function App() {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const resetRef = useRef<() => void>(() => {});
+  const cueRef = useRef<() => { x: number; y: number } | null>(() => null); // the next note's lane on the hit line
   const bestRef = useRef<number | null>(null);
   const [score, setScore] = useState(0);
   const [combo, setCombo] = useState(0);
@@ -94,6 +96,7 @@ export default function App() {
     const g = new DanceGame(getMatch()?.seed ?? null, {
       onScoreChange: (s) => { setScore(s); challenge.progress(s); },
       onJudge: (note, kind, now, broke) => {
+        if (kind !== MISS) lifecycle.success(); // the first note hit clears the first-play cue
         setCombo(now);
         if (kind === MISS) {
           if (engaged.current) scene.judge(note.lane, MISS, rng);
@@ -169,7 +172,7 @@ export default function App() {
 
     // The test hook: the checks step the engine through tick(n) and play it through tapAtStep(step, lane).
     if (testMode) {
-      (window as any).__bpTest = {
+      registerTestHook({
         tapAtStep: (step: number, lane: number) => g.tapAtStep(step, lane),
         tick: (n: number) => { for (let i = 0; i < n; i++) g.stepOnce(); },
         state: () => ({
@@ -186,20 +189,14 @@ export default function App() {
           plan: g.notes.map((n) => [Math.round(n.step), n.lane]), // each note: the step nearest its time, its lane
         }),
         perf: () => scene.perf(),
+        setScore: (n: number) => g.forceScore(n), // the checks show a five-digit score on a phone
+        endRun: () => g.endNow(),                 // and reach the end card
         reset,
-      };
+      });
     }
 
-    // Preboot hold: the feed boots neighbour cards early. Paint, but do not run
-    // the simulation until this iframe is in the top-level viewport.
-    const live = { current: testMode };
-    try {
-      const io = new IntersectionObserver((es) => {
-        if (es.some((e) => e.isIntersecting && e.intersectionRatio >= 0.4)) { live.current = true; io.disconnect(); }
-      }, { threshold: [0, 0.4, 1] });
-      io.observe(document.documentElement);
-      if (!testMode) setTimeout(() => { if (!live.current && window.self === window.top) live.current = true; }, 1500);
-    } catch { live.current = true; }
+    // The pre-boot hold (the feed boots neighbour cards early) lives in the lifecycle now: nothing steps or acts
+    // before Ready, while the card waits below the fold, or while the page is hidden (lifecycle.running()).
 
     // Where the engine's clock stood at the last frame, so a touch is played at the step it happened on (its event
     // time), not at the next frame's: on a slow phone that is most of a Perfect window.
@@ -215,7 +212,8 @@ export default function App() {
     // Input: pointer events first (a tap on a lane; each finger its own), keys as an addition. Every input is
     // recorded and applied by the engine at its step.
     const act = (lane: number, time: number) => {
-      if (g.phase !== 'playing' || !live.current) return;
+      if (g.phase !== 'playing' || !lifecycle.running()) return;
+      lifecycle.input();
       engaged.current = true;
       g.tapAtStep(stepAt(time), lane);
     };
@@ -244,6 +242,12 @@ export default function App() {
     window.addEventListener('pointerdown', onFirstTouch, true);
     window.addEventListener('keydown', onFirstTouch, true);
 
+    // The first-play cue taps the lane of the next note still to come, on the hit line.
+    cueRef.current = () => {
+      const next = g.notes[g.open];
+      return next && g.phase === 'playing' ? scene.laneOnScreen(next.lane) : null;
+    };
+
     const resize = () => scene.resize(window.innerWidth, window.innerHeight);
     resize();
     window.addEventListener('resize', resize);
@@ -259,12 +263,12 @@ export default function App() {
     let last = NaN; // render clock only; the engine counts steps
     let acc = 0;
     let raf = 0;
-    let readySent = false;
+    let firstDrawn = false;
     let shownBeat = 0;
     const frame = (now: number) => {
       const dtSec = Number.isFinite(last) ? Math.min(0.1, (now - last) / 1000) : 0;
       last = now;
-      if (!testMode && live.current) {
+      if (!testMode && lifecycle.running()) {
         if (music.state === 'loading') {
           if (music.ready < 0) music.ready = now + (watch ? UNSEEN_MS : 2 * DECODE_MS);
           if (now >= music.ready) { music.state = 'waiting'; music.from = g.step + SETTLE; }
@@ -297,11 +301,11 @@ export default function App() {
       const beat = Math.max(0, Math.floor(g.beat));
       if (beat !== shownBeat) { shownBeat = beat; setBeats(beat); } // the progress bar moves once a beat
       scene.draw(g, dtSec);
-      if (!readySent) {
-        readySent = true;
-        (window as any).BeyondPlay?.ready?.(); // after the first real draw
-        // Everything heavier loads after the first frame and never blocks play.
-        void scene.loadCharacter();
+      if (!firstDrawn) {
+        firstDrawn = true;
+        lifecycle.firstFrame(); // after the first real draw: the kit says bp_ready once the avatar is in, or at its timeout
+        // Everything heavier loads after the first frame; only the avatar holds play, and only up to the timeout.
+        lifecycle.need('avatar', scene.loadCharacter(), () => scene.showFallback()); // play waits for it, up to the timeout
         void loadSounds({
           perfect: '/assets/library/sfx-modern/ui/tap-bubble-1.ogg',
           good: '/assets/library/sfx-modern/ui/tap-2.ogg',
@@ -351,11 +355,14 @@ export default function App() {
           wide={<Meter value={beats} max={BARS * BEATS_PER_BAR} tone="open" width={200} />}
         />
         <Callout text={callout} tone="lit" />
+        {/* The first-play cue: taps the lane of the next note, on the hit line. */}
+        <FirstPlayCue {...CUES.tap({ at: () => cueRef.current(), words: 'Tap the beat' })} />
       </Hud>
       {over && (
         <EndCard
           score={over.score}
           title={`Rank ${over.rank}`}
+          reason="The song is over"
           best={over.best}
           lines={[`${over.accuracy}% accuracy`, `Best combo ${over.bestCombo}`, `${over.perfects} perfect · ${over.goods} good`]}
           onPlayAgain={() => resetRef.current()}

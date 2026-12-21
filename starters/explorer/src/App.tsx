@@ -6,14 +6,15 @@ import { getMatch } from './beyondplay-kit';
 import { haptic } from './haptics';
 import { bindKeys } from './keys';
 import { can, onCapabilities, request } from './beyondplay-platform';
-import { Callout, EndCard, HUD, Hud, HudButton, HudRow, Icon, Stat, Stick, Timer, hudScaleFor } from './beyondplay-hud';
+import { Callout, centreOf, CUES, EndCard, FirstPlayCue, HUD, Hud, HudButton, HudRow, hudScaleFor, Icon, Stat, Stick, Timer } from './beyondplay-hud';
+import { lifecycle, registerTestHook } from './beyondplay-lifecycle';
 import { isMuted, loadSounds, play, setMuted, startMusic } from './beyondplay-audio';
 
 // The shell of the explorer starter: one canvas, the HUD kit over it, an end
 // card. It turns real time into whole engine steps, shows what the engine
 // reports (scene, sound, haptics) and never decides gameplay. The stick moves
 // the avatar (camera-relative), the button jumps; WASD or the arrows and Space
-// do the same on a keyboard. Keep the loop, the hold, the ready call, the
+// do the same on a keyboard. Keep the loop, the lifecycle calls, the
 // single submit, the replay paths and the test hook.
 const DT_MS = DT * 1000;
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
@@ -58,6 +59,7 @@ export default function App() {
     const g = new ParkGame(getMatch()?.seed ?? null, {
       onScoreChange: (s) => { setScore(s); challenge.progress(s); },
       onPickup: (kind, x, y, z, streak) => {
+        lifecycle.success(); // the first pickup clears the first-play cue
         scene.pop(kind, x, y, z, () => g.cosmeticRng());
         if (kind === 'coin') { play('coin', { volume: 0.45, rate: 1 + Math.min(streak, 10) * 0.04 }); haptic('selection'); }
         else if (kind === 'star') { setStars(g.stars); play('star', { volume: 0.7 }); haptic('impact-medium'); }
@@ -84,16 +86,8 @@ export default function App() {
       },
     });
 
-    // Preboot hold: the feed boots neighbour cards early. Paint, but do not run
-    // the simulation until this iframe is in the top-level viewport.
-    const live = { current: testMode };
-    try {
-      const io = new IntersectionObserver((es) => {
-        if (es.some((e) => e.isIntersecting && e.intersectionRatio >= 0.4)) { live.current = true; io.disconnect(); }
-      }, { threshold: [0, 0.4, 1] });
-      io.observe(document.documentElement);
-      if (!testMode) setTimeout(() => { if (!live.current && window.self === window.top) live.current = true; }, 1500);
-    } catch { live.current = true; }
+    // The pre-boot hold (the feed boots neighbour cards early) lives in the lifecycle now: nothing steps or acts
+    // before Ready, while the card waits below the fold, or while the page is hidden (lifecycle.running()).
 
     // Input: the HUD's stick and keys, merged into one stick the engine reads at its next step (keys win while held).
     const stick = { x: 0, y: 0 };
@@ -109,9 +103,11 @@ export default function App() {
       }
       if (x === sent.x && y === sent.y) return;
       sent = { x, y };
-      if (g.phase === 'playing' && live.current) g.move(x, y);
+      if (g.phase !== 'playing' || !lifecycle.running()) return;
+      if (x || y) lifecycle.input();
+      g.move(x, y);
     };
-    const jump = () => { if (g.phase === 'playing' && live.current) g.jump(); };
+    const jump = () => { if (g.phase === 'playing' && lifecycle.running()) { lifecycle.input(); g.jump(); } };
     stickRef.current = (x, y) => { stick.x = x; stick.y = y; steer(); };
     jumpRef.current = jump;
     const unbindKeys = bindKeys(display.keys, {
@@ -140,7 +136,7 @@ export default function App() {
     // The test hook: the checks step the engine through tick(n) and play it through the verbs.
     if (testMode) {
       const cm = (n: number) => Math.round(n * 100);
-      (window as any).__bpTest = {
+      registerTestHook({
         // The stick at an exact step: x right, y down, each -1 to 1, held until the next move.
         moveAtStep: (step: number, x: number, y: number) => g.moveAtStep(step, x, y),
         jumpAtStep: (step: number) => g.jumpAtStep(step),
@@ -162,8 +158,10 @@ export default function App() {
           plan: g.planList(),                       // [kind, x, y, z] per pickup (0 coin, 1 star), [2, x, y, z] per bonus place
         }),
         perf: () => scene.perf(),
+        setScore: (n: number) => g.forceScore(n), // the checks show a five-digit score on a phone
+        endRun: () => g.endNow(),                 // and reach the end card
         reset,
-      };
+      });
     }
 
     let width = window.innerWidth, height = window.innerHeight;
@@ -175,12 +173,12 @@ export default function App() {
     let last = performance.now(); // render clock only; the engine counts steps
     let acc = 0;
     let raf = 0;
-    let readySent = false;
+    let firstDrawn = false;
     let shownLeft = 60;
     const frame = (now: number) => {
       const dtSec = Math.min(0.1, (now - last) / 1000);
       last = now;
-      if (!testMode && live.current) {
+      if (!testMode && lifecycle.running()) {
         acc += dtSec * 1000;
         while (acc >= DT_MS) { g.stepOnce(); acc -= DT_MS; }
       }
@@ -203,11 +201,11 @@ export default function App() {
           turn.style.transform = `rotate(${p.angle}rad)`;
         } else arrow.style.display = 'none';
       }
-      if (!readySent) {
-        readySent = true;
-        (window as any).BeyondPlay?.ready?.(); // after the first real draw
-        // Everything heavier loads after the first frame and never blocks play.
-        void scene.loadCharacter();
+      if (!firstDrawn) {
+        firstDrawn = true;
+        lifecycle.firstFrame(); // after the first real draw: the kit says bp_ready once the avatar is in, or at its timeout
+        // Everything heavier loads after the first frame; only the avatar holds play, and only up to the timeout.
+        lifecycle.need('avatar', scene.loadCharacter(), () => scene.showFallback()); // play waits for it, up to the timeout
         request('player.stats').then((stats) => { if (stats && typeof stats.best === 'number') best.current = Math.max(best.current ?? 0, stats.best); }).catch(() => {});
         void loadSounds({
           coin: '/assets/library/sfx-modern/rewards/coin-1.ogg',
@@ -267,11 +265,13 @@ export default function App() {
           left={<Stick onMove={(x, y) => stickRef.current(x, y)} keys="wasd" />}
           right={<HudButton icon="jump" label="Jump" size={64} keyHint="Space" onPress={() => jumpRef.current()} />}
         />
+        <FirstPlayCue {...CUES.racer({ at: () => centreOf('[data-bp="stick"]'), words: 'Move', keyHint: 'WASD' })} />
       </Hud>
       {over && (
         <EndCard
           score={over.score}
           best={over.best}
+          reason="Time's up"
           lines={[plural(over.coins, 'coin', 'coins'), plural(over.stars, 'star', 'stars'), plural(over.bonuses, 'bonus star', 'bonus stars')]}
           onPlayAgain={() => resetRef.current()}
           onShare={canShare ? () => { request('share', { score: over.score }).catch(() => {}); } : undefined}

@@ -45,7 +45,8 @@ fail level, so `--fail-level warning` flips it when a warning is present.
 ## Severities
 
 - **error**: the hosted check refuses it, or the game cannot behave like a platform game
-  (a changed platform-owned file, no test hook, a wallet pattern, a limit exceeded).
+  (a changed platform-owned file, no test hook (`registerTestHook({...})` or `window.__bpTest = {...}`), a wallet
+  pattern, a limit exceeded).
 - **warning**: the contract is silent or the finding needs a human eye (an external URL in a request context, drift in a template file the contract does not
   protect, missing audio credits, a missing icon).
 - **info**: facts worth knowing (no build present, wall-clock reads, the initial-download
@@ -65,7 +66,9 @@ Game, errors: `GAME_CONFIG_MISSING`, `GAME_CONFIG_BUILD_FAILED`, `GAME_CONFIG_IN
 
 Game, warnings: `GAME_TEMPLATE_FILE_DRIFT`, `GAME_TEMPLATE_UNAVAILABLE`,
 `GAME_PUBLISH_CONFIG_MISSING`, `GAME_PUBLISH_SLUG_MISMATCH`, `GAME_ART_MISSING`,
-`GAME_TEST_HOOK_UNGATED`, `GAME_SHARE_BUTTON`, `GAME_START_GATE`, `GAME_INSTRUCTION_TEXT`,
+`GAME_TEST_HOOK_UNGATED`, `GAME_SHARE_BUTTON`, `GAME_START_GATE`, `GAME_INSTRUCTION_TEXT` (the kit's
+first-play cue carries its words, `FirstPlayCue` and `CUES`, without it), `GAME_LIFECYCLE_UNUSED` (review: the
+game's own code never calls the lifecycle),
 `GAME_CAPABILITY_UNKNOWN`, `GAME_CAPABILITY_UNDECLARED`, `GAME_ITEM_IN_SIMULATION`, `GAME_HERO_NOT_AVATAR` (listing-tier errors locally),
 `GAME_MOUSE_TOUCH_EVENTS`, `GAME_VIEWPORT_100VH`, `GAME_DIRECT_LEADERBOARD`,
 `GAME_BUNDLE_OVER_TARGET`, `GAME_AUDIO_LICENCE_MISSING`, `GAME_SMOKE_DRIVER_MISSING`.

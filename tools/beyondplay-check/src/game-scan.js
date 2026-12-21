@@ -40,6 +40,11 @@ const CAPABILITY_CALL = /\brequest\s*\(\s*['"]([a-z][a-z0-9.]*)['"]/g;
 /** A gate before play: a Play or Start button, a splash, a "created by" card, a skip control. */
 const START_GATE = />\s*(?:play|start|tap to (?:play|start)|begin|let'?s go)\s*<|\bcreated by\b|>\s*skip\b|['"](?:title|splash|menu|intro)['"]\s*[:=]|phase\s*===?\s*['"](?:title|menu|splash|intro)['"]/i;
 const INSTRUCTION_TEXT = /\b(?:tap|swipe|hold|drag|flick) to \w+|how to play|\binstructions?\b/i;
+/** The kit's first-play cue and its words: the one place a game may say what to do (at most three words, gone after
+ *  the first success). A line that hands the cue its words is not instruction text. */
+const CUE_LINE = /<FirstPlayCue\b|\bCUES\.\w+\s*\(|\bwords\s*[:=]/;
+/** The kit's lifecycle in the game's own code (src/beyondplay-lifecycle.ts). */
+const LIFECYCLE_USE = /\blifecycle\s*\.\s*(?:firstFrame|running|need)\s*\(/;
 const DAILY_REWARD = /daily (?:bonus|reward|gift|login|streak)|login bonus|once (?:per|a) day/i;
 const WALL_CLOCK = /\b(?:Date\.now|performance\.now)\s*\(/g;
 const GAME_OVER = /\.submit\s*\(|\.endRun\s*\(|BeyondPlay\??\.gameOver\s*\(/;
@@ -71,19 +76,28 @@ export function scanSource(gameDir, files, templateOwned, report) {
   const sources = textFiles(files, templateOwned).map((f) => ({ ...f, text: readFileSync(f.abs, 'utf8') }));
   const all = sources.map((s) => s.text).join('\n');
 
-  // The test hook the smoke ladder drives (contract.md > 6. The test hook): window.__bpTest with tick/state/reset under ?bp_test=1.
-  const hookFiles = sources.filter((s) => /__bpTest\s*=/.test(s.text));
+  // The test hook the smoke ladder drives (contract.md > 6. The test hook): window.__bpTest with tick/state/reset under
+  // ?bp_test=1, set by hand or through the kit's registerTestHook (src/beyondplay-lifecycle.ts), which gates it itself.
+  const registered = sources.filter((s) => /\bregisterTestHook\s*\(/.test(s.text));
+  const hookFiles = sources.filter((s) => /__bpTest\s*=/.test(s.text) || registered.includes(s));
   if (!hookFiles.length) {
-    report.error('GAME_TEST_HOOK_MISSING', 'src', 'No `window.__bpTest = {...}` assignment found; the smokes (render, seed) wait for it and drive the game through it.', 'Under `?bp_test=1` expose `window.__bpTest = { tick(n), state(), reset(), <your input verb>AtStep(step, ...) }` and make the rAF loop draw but not step in test mode.', { docs: DOCS.testHook });
+    report.error('GAME_TEST_HOOK_MISSING', 'src', 'No test hook found (registerTestHook({...}) or a `window.__bpTest = {...}` assignment); the smokes (render, seed) wait for it and drive the game through it.', 'Register it with the kit: `registerTestHook({ tick(n), state(), reset(), <your input verb>AtStep(step, ...), setScore(n), endRun() })` from src/beyondplay-lifecycle.ts (it exists only under `?bp_test=1`), and make the rAF loop draw but not step in test mode.', { docs: DOCS.testHook });
   } else {
     const hookText = hookFiles.map((s) => s.text).join('\n');
     const missing = ['tick', 'state', 'reset'].filter((m) => !new RegExp(`\\b${m}\\s*[:(]`).test(hookText));
     if (missing.length) {
       report.error('GAME_TEST_HOOK_INCOMPLETE', hookFiles[0].rel, `__bpTest is defined but ${missing.join(', ')} ${missing.length === 1 ? 'was' : 'were'} not found on it.`, 'The hook needs tick(n) (advance n fixed steps), state() (with phase, score and a per-step hash) and reset().', { docs: DOCS.testHook });
     }
-    if (!/bp_test/.test(all)) {
+    if (!registered.length && !/bp_test/.test(all)) {
       report.warning('GAME_TEST_HOOK_UNGATED', hookFiles[0].rel, '__bpTest is set but nothing reads the `bp_test` URL parameter; the hook should only exist in test mode.', 'Gate it on `new URLSearchParams(location.search).get("bp_test") === "1"`, where the rAF loop also stops stepping.', { docs: DOCS.testHook });
     }
+  }
+
+  // The lifecycle (contract.md > 4a): play waits for what the first screen needs, the first run opens safe, and every
+  // game sends the same phases. A game whose own code never calls it still sends them (the kit takes its ready() call
+  // as the first frame), but nothing holds its clock or forgives its first seconds.
+  if (hookFiles.length && !LIFECYCLE_USE.test(all)) {
+    report.warning('GAME_LIFECYCLE_UNUSED', hookFiles[0].rel, 'The game\'s own code never uses the kit\'s lifecycle (lifecycle.need, firstFrame, running): its run may score and tick while the hero is still loading, and nothing keeps its first seconds safe.', 'Import lifecycle from src/beyondplay-lifecycle.ts: need() what the first screen waits for, firstFrame() after the first draw (in place of BeyondPlay.ready()), step only while running(), forgive while safe(), and call input() and success(). The template\'s src/App.tsx shows the five calls.', { docs: DOCS.contract });
   }
 
   // The game-over contract: one finished-run report through the kit.
@@ -129,7 +143,7 @@ export function scanSource(gameDir, files, templateOwned, report) {
         if (NAME_PROMPT.test(line)) once('nameprompt', () => report.error('GAME_NAME_PROMPT', s.rel, 'Asks the player for a name or other identity; the player is signed in to the platform and a game never asks.', 'Remove the prompt or field. Scores post to the signed-in account through challenge.submit; the shell knows who is playing.', { line: no, docs: DOCS.contract }));
         if (SHARE_INTENT.test(line) || (SHARE_LABEL.test(line) && !SHARE_REQUEST.test(s.text))) once('share', () => report.warning('GAME_SHARE_BUTTON', s.rel, 'A share intent, social card or clipboard write of the game\'s own; the platform shares the game with its own card.', 'Replace it with request(\'share\', { score }) from src/beyondplay-platform.ts and declare uses: [\'share\']; the host opens the platform\'s sheet.', { line: no, docs: DOCS.capabilities }));
         if (START_GATE.test(line)) once('startgate', () => report.warning('GAME_START_GATE', s.rel, 'A Play or Start control, splash or "created by" card: the feed card must already be playing when it scrolls in.', 'Boot straight into a run; put restart on the end card and any picker behind a small settings control or after game over.', { line: no, docs: DOCS.mobile }));
-        if (INSTRUCTION_TEXT.test(line)) once('instructions', () => report.warning('GAME_INSTRUCTION_TEXT', s.rel, 'Instruction text ("tap to", "how to play") in the UI.', 'Remove it; the first seconds of a run teach the one input.', { line: no, docs: DOCS.mobile }));
+        if (INSTRUCTION_TEXT.test(line) && !CUE_LINE.test(line)) once('instructions', () => report.warning('GAME_INSTRUCTION_TEXT', s.rel, 'Instruction text ("tap to", "how to play") in the UI.', 'Remove it. Teach the first action with the kit\'s one first-play cue (FirstPlayCue with a CUES preset: a gesture and at most three words, gone after the first success) and in-play cues (light what to touch, a Callout word at the moment it matters); never a text screen.', { line: no, docs: DOCS.mobile }));
         for (const re of OWN_PAYMENT) {
           if (re.test(line)) once('payment', () => report.error('GAME_OWN_PAYMENT', s.rel, 'A payment provider, a payment form or a price in money; every purchase goes through the platform\'s own sheet, in B-Bucks.', 'Remove it. Declare the item with defineStore, show its price with the HUD kit\'s Price chip and call buy(id) from src/beyondplay-store.ts.', { line: no, docs: DOCS.store }));
         }

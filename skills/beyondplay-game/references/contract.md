@@ -14,15 +14,16 @@ After `npm run new-game -- <slug> "Display Name"`:
 |---|---|---|
 | `index.html` | platform | Seed bootstrap, capability bridge and touch guard. Only `<title>` may change. |
 | `src/main.tsx` | platform | `window.BeyondPlay` shell, parent auth listener, WebKit image hardening, React mount of `./App`. |
-| `src/beyondplay-kit.ts` | platform | `defineChallenge`, `defineSoloGame`, `declareUses`, `declareHero`, `defineDisplay`, `DEFAULT_DISPLAY`, `getMatch`, `onMatchResult`, `buildManifest`. |
+| `src/beyondplay-kit.ts` | platform | `defineChallenge`, `defineSoloGame`, `declareUses`, `declareHero`, `defineDisplay`, `DEFAULT_DISPLAY`, `getMatch`, `onMatchResult`, `buildManifest`, `BP_KIT_VERSION` (6). |
+| `src/beyondplay-lifecycle.ts` | platform | `lifecycle` (`need`, `firstFrame`, `running`, `safe`, `input`, `success`, `over`, `replay`, `boot`), `registerTestHook`, `isTestMode`, `LOADING_TIMEOUT_MS`, `SAFE_OPENING_MS`: the game lifecycle (section 4a) and the test hook (section 6). Import it; do not edit it. |
 | `src/beyondplay-platform.ts` | platform | `request`, `capabilities`, `can`, `onCapabilities`, `onAvatarChange`: the platform capabilities (section 9). Import it; do not edit it. |
 | `src/haptics.ts` | platform | `haptic(kind)` helper. Import it; do not edit it (an edited copy is scanned as the game's own code). |
 | `src/beyondplay-audio.ts` | platform | `loadSound`, `play`, `startMusic`, `setMuted`: sound effects and a music loop (section 5a). Import it; do not edit it. |
-| `src/beyondplay-hud.tsx` | platform | `Hud`, `HudRow`, `Stat`, `Timer`, `Hearts`, `Meter`, `Callout`, `HudButton`, `Stick`, `EndCard`, `setHudTheme`: what shows over the play (section 5b). Import it; do not edit it. |
+| `src/beyondplay-hud.tsx` | platform | `Hud`, `HudRow`, `HudGroup`, `Stat`, `Timer`, `Hearts`, `Meter`, `Callout`, `HudButton`, `Stick`, `Price`, `EndCard`, `Panel`, `FirstPlayCue`, `CUES`, `centreOf`, `LoadingMark`, `setHudTheme`: what shows over the play (section 5b). Import it; do not edit it. |
 | `src/cobi-kit.ts` | platform | `CobiKit`: builds the shared bull from the kit on the asset host (section 9). Import it; do not edit it. |
 | `src/beyondplay-anim.ts` | platform | `loadClips`, `Animator`: clip packs for the shared bull kit and cross-faded animation states (section 5c). Import it; do not edit it. |
 | `src/beyondplay-characters.ts` | platform | `loadCharacter`, `loadClip`, `clipsFor`, `loadDance`: the library's rigged characters and their moves, from the asset host (section 5c). Import it; do not edit it. |
-| `src/beyondplay-avatar.ts` | platform | `loadPlayerAvatar`, `loadAvatar`, `DEFAULT_AVATAR`: the player's avatar in any kit the game declared, loaded with its moves; a look saved mid-game arrives on `onAvatarChange` (`src/beyondplay-platform.ts`), loaded with `loadAvatar` under a ticket per look (section 5c, The hero); `onPlayerAvatarChange` does the load for a game that only swaps looks (the latest look asked for wins, an older one is released); `loadRoomAvatars`, `loadOpponentAvatar`: the other players' (section 5c), with `crowd: true` each in one draw call. Import it; do not edit it. |
+| `src/beyondplay-avatar.ts` | platform | `loadPlayerAvatar`, `loadAvatar`, `DEFAULT_AVATAR`, `fallbackAvatar` (the kit's neutral figure, built from code, for a late or failed avatar): the player's avatar in any kit the game declared, loaded with its moves; a look saved mid-game arrives on `onAvatarChange` (`src/beyondplay-platform.ts`), loaded with `loadAvatar` under a ticket per look (section 5c, The hero); `onPlayerAvatarChange` does the load for a game that only swaps looks (the latest look asked for wins, an older one is released); `loadRoomAvatars`, `loadOpponentAvatar`: the other players' (section 5c), with `crowd: true` each in one draw call. Import it; do not edit it. |
 | `src/avatar-kit.ts` | platform | `AvatarKit`, `Avatar`: every BeyondPlay avatar (the two Beyonders, the ape, the platform bull and bear) in its own whole looks (the Beyonders by colour only), and a holder's COBI bull as minted with its collection's wearables, on one skeleton with shared moves and four attachment points (section 5c). Synced from the games repository; import it, do not edit it. |
 | `src/crowd-copy.ts` | platform | `crowdCopyOf(root)`: an avatar drawn in ONE draw call, its parts merged into one mesh and one material on the same bones (section 5c). Used by `loadRoomAvatars({ crowd: true })`. Synced from the games repository; import it, do not edit it. |
 | `src/beyondplay-save.ts` | platform | `loadSave`, `writeSave`, `flushSave`: progress that follows the player (section 5e). Import it; do not edit it. |
@@ -239,7 +240,7 @@ Installed by `src/main.tsx` before the game mounts.
 | Member | Effect |
 |---|---|
 | `match` | `window.BeyondPlayMatch` or `null`. |
-| `ready()` | Posts `{ type: 'bp_ready' }`. Call once, after the first real draw. |
+| `ready()` | Posts `{ type: 'bp_ready' }`. The kit's lifecycle calls it at Ready (section 4a); a game calls `lifecycle.firstFrame()` instead, and a game's own `ready()` call is taken as its first frame. |
 | `gameOver({ score, board?, sortOrder? })` | Posts `{ type: 'bp_game_over', score, board }`, then writes the leaderboard (the published shell does this through the platform's data SDK; the kit's local copy only posts `bp_score_submitted`). Non-finite scores are ignored. |
 | `progress({ score, board? })` | Posts `{ type: 'bp_progress', score, board }`. |
 | `haptic(kind)` | Posts `{ type: 'bp_haptic', kind }`. Kinds: `impact-light`, `impact-medium`, `impact-heavy`, `success`, `warning`, `error`, `selection`. |
@@ -255,12 +256,17 @@ Messages the game receives from the parent:
 
 | Type | Meaning |
 |---|---|
-| `bp_play_again` | Restart in place. |
+| `bp_play_again` | Restart in place (the lifecycle moves to `replay`). |
+| `bp_boot` | `{ firstPlay, cue }`: the boot context when the host could not put it in the URL (`bp_first`, `bp_cue`); the URL wins. Read by the lifecycle. |
 | `bp_match_result` | `{ result: MatchResult }` once a duel resolves. |
 | `accelerate:auth` | Auth proof from an allowed parent origin (the platform's origins and their subdomains); handled by `main.tsx`, never by the game. |
 
 Messages the game sends: `bp_ready`, `bp_game_over`, `bp_progress`,
-`bp_haptic`, `bp_score_submitted` (after the leaderboard write).
+`bp_haptic`, `bp_score_submitted` (after the leaderboard write), and from the
+lifecycle (section 4a) `bp_lifecycle` `{ phase, at }` once per phase change,
+`bp_first_input` `{ at }` on the first meaningful input of each run and
+`bp_first_success` `{ at }` on the first successful interaction of the load
+(`at`: ms since the page's time origin).
 
 ### URL parameters read by the shell
 
@@ -271,12 +277,47 @@ Messages the game sends: `bp_ready`, `bp_game_over`, `bp_progress`,
 | `bp_mode` | Match mode; defaults to `score_duel`. |
 | `bp_opp_score`, `bp_opp`, `bp_metric`, `bp_lower` | Opponent score and name, metric label, `1` when lower wins. |
 | `bp_test` | `1` enables the test hook (section 6). Smokes load `/?bp_test=1&bp_seed=<seed>&bp_match=smoke`. |
+| `bp_first` | `1` when this is the player's first play of the game (per account; per device for a guest). Read by the lifecycle. |
+| `bp_cue` | `1` when the player is in the first-play cue's arm of the experiment (absent: no cue). The cue shows only with both. |
 
 The seed bootstrap is a safety net that the platform injects before every
 published bundle; the template keeps a byte-identical copy. Do not rely on the
 seeded `Math.random` for gameplay: derive a local PRNG from
 `getMatch()?.seed`, salted with a game-specific string, so a restart
 re-derives the same course (the global stream would have advanced).
+
+## 4a. The lifecycle
+
+`src/beyondplay-lifecycle.ts` owns one lifecycle for every game:
+Preload, Ready, Safe opening, Active play, Game over, Replay.
+
+```ts
+import { lifecycle, registerTestHook } from './beyondplay-lifecycle';
+
+lifecycle.need('avatar', scene.loadCharacter(), () => scene.showFallback()); // the first screen waits for it
+lifecycle.firstFrame();               // in the first frame, after the first real draw
+if (lifecycle.running()) step();      // the loop, and every input
+lifecycle.input();                    // a meaningful input (not a scroll, not the sound button)
+lifecycle.success();                  // the first thing that went right: a coin, a tower, a hit
+if (lifecycle.safe()) forgive();      // the first run's safe opening
+```
+
+| Phase | When | What the game does |
+|---|---|---|
+| `preload` | From boot until every `need()` has loaded, or the loading timeout (`LOADING_TIMEOUT_MS`, 8 s after the first frame; 12 s after navigation at the latest). At the timeout each late need gets its fallback. | Draws; nothing scores, damages or ticks (`running()` is false). The HUD kit shows its loading mark. |
+| `ready` | Loaded. The kit calls `BeyondPlay.ready()`: `bp_ready` means the hero is on screen. | Waits while the card is below the fold or the page is hidden. |
+| `opening` | The first run of the load, in view, until the first `input()` or 12 s of play (`SAFE_OPENING_MS`). | Plays and forgives: `safe()` is true, so no damage and no loss. Count it in engine steps (a duel replays the same). |
+| `active` | The first run after its opening. | Plays. |
+| `over` | The end card is up (the kit's `EndCard` calls `over()`). | Stops stepping. |
+| `replay` | Every later run (the end card's Play again and `bp_play_again` call `replay()`). | Plays; no safe opening. |
+
+`running()` is also false while the page is hidden and while a framed card is
+scrolled fully out of view; it is the pre-boot hold. Under `?bp_test=1` it is
+always true and there is no safe opening. The 52 and 64 px `HudButton`s and the
+`Stick` call `input()` for you. `<html>` carries `data-bp-phase` and
+`data-bp-kit`. `lifecycle.boot` is the host's boot context (`bp_first`,
+`bp_cue`). The kit reads the player's best (`player.stats`) when each run
+starts, for the end card: declare `'player.stats'` in `uses`.
 
 ## 5. The haptics helper
 
@@ -346,7 +387,7 @@ import { Hud, HudRow, HudGroup, Stat, Timer, Hearts, Meter, Callout, HudButton, 
       <HudButton icon="dash" label="Dash" size={64} lit keyHint="Space" onPress={dash} />
     </HudGroup>} />
 </Hud>
-{over && <EndCard score={over.score} best={best} lines={['52 streak']} onPlayAgain={restart} onShare={canShare ? share : undefined} />}
+{over && <EndCard score={over.score} title="Victory" reason="The Bear Storm caught you" lines={['52 streak']} onPlayAgain={restart} onShare={canShare ? share : undefined} />}
 ```
 
 The layout, on every screen:
@@ -359,14 +400,43 @@ The layout, on every screen:
   never words in `value` or a phrase in `label`: a longer pill crowds its neighbours.
 - **`Timer` counts down** and turns to the danger colour for the last seconds; time spent is
   `<Timer seconds={elapsed} up />`, which never warns.
-- **The end card knows the board's direction:** pass `lowerIsBetter` to `EndCard` when the
-  challenge declares it (moves, seconds, strokes), so "New best" shows for a lower score.
+- **A `Stat` fits its cell:** a long number shrinks (to 12 px at the least) so 99,999 never runs
+  into its neighbours on a 390 px phone, and the middle cell takes at most 46% of the row.
+- **The end card gets the basics right:** the title and a "New best" badge side by side; the best
+  it compares with is the platform's (`player.stats`, read when the run started), with `best` as
+  the fallback where the platform does not answer, so a game that saves its best late never shows
+  a wrong "New best"; `reason` says in a few words what ended the run; a tap, Enter or Space press
+  Play again (the keys from 600 ms after it shows). Pass `lowerIsBetter` when the challenge
+  declares it (moves, seconds, strokes), so "New best" shows for a lower score.
+- **A panel is the kit's `Panel`:** `<Panel title="Garage" onClose={close}>...</Panel>` scrolls by
+  touch and wheel inside a page that never scrolls, keeps Back pinned and closes on Back, Escape or
+  a tap outside.
 - **Bottom row is controls** (what the player does): movement under the left thumb, one 64 px
   action and at most one 52 px second action under the right. A one-thumb game needs no controls
   at all: the whole screen is the button.
 - **The middle stays empty**, except a `Callout` of one or two words for a moment.
 - **One lit element at a time** (`lit`, or `tone="lit"`): the thing that matters right now.
-- Nothing in the kit starts, pauses or explains a game, and the game adds none of those.
+- Nothing in the kit starts or pauses a game, and nothing explains it in front of play; the game
+  adds none of those. One first-play cue teaches the first action while the player does it:
+
+  ```tsx
+  <FirstPlayCue {...CUES.towerDefence({ at: () => ringOnScreen(0) })} />           // a ring pulses, a hand taps
+  <FirstPlayCue {...CUES.runner({ at: playerOnScreen, toward: firstCoinOnScreen })} /> // a swipe toward the coin
+  ```
+
+  `at` is a screen point in CSS pixels, a function that answers one every frame, or an element
+  (`centreOf('[aria-label="Jump"]')`). Presets: `runner` (swipe toward the first collectible),
+  `towerDefence` (the first build ring pulses), `shooter` (the first target ringed), `racer`
+  (steer side to side), `platformer` (one safe jump), `tap`. It shows only with `bp_first=1` and
+  `bp_cue=1`, only in play (never in Preload or below the fold), at most three words, under 15% of
+  the screen, out of the HUD rows, a key cap instead of the hand for a keyboard player; it clears
+  only on `lifecycle.success()` and comes back once after an idle spell. In-play cues: `lit` on the
+  control that matters, one `Callout` word at the moment it matters.
+- While the game preloads, `<Hud>` shows the kit's loading mark (a small ring, no words) over the
+  scene. It is the only loading state a game has.
+- The platform's checks find the pieces by `data-bp`: `hud`, `hud-row`, `stat`, `timer`, `hearts`,
+  `meter`, `callout`, `hud-button`, `stick`, `price`, `endcard`, `play-again`, `panel`,
+  `panel-back`, `cue`, `loading`.
 - A control fires on touch-down and never moves the player itself: it records an input the
   engine reads at its next step.
 
@@ -431,7 +501,10 @@ same way.
   'player.avatar:ape', 'player.avatar:bull', 'player.avatar:bear']` on `defineSoloGame`. Without it the
   platform answers nothing and every player gets the pink Beyonder.
 - `loadPlayerAvatar()` (`src/beyondplay-avatar.ts`), after the first frame: draw a stand-in
-  until it arrives, keep the stand-in if it never does, and never hold `bp_ready` for it. A look the
+  until it arrives and declare it with `lifecycle.need('avatar', scene.loadCharacter(), () =>
+  scene.showFallback())`. Play waits for it up to the loading timeout; a load still going then, or
+  one that fails, shows the kit's neutral figure (`fallbackAvatar()`), never the stand-in, and the
+  player's own swaps in when it arrives. Never draw your own loading screen for it. A look the
   player saves while the game runs arrives through `onAvatarChange` (`src/beyondplay-platform.ts`):
   load it with `loadAvatar` and give every look a ticket when it is asked for, so a slow load that
   finishes after a newer one is dropped. Swap in one step, and release a look (`kitAvatar?.release()`)
@@ -772,18 +845,26 @@ the avatar they wear and their items (section 9) change only how a run looks and
 
 ## 6. The test hook
 
-Required when `?bp_test=1` is present:
+Required when `?bp_test=1` is present. Register it with the kit, which sets
+`window.__bpTest` only in test mode and adds its own `kit` and `lifecycle()`:
 
 ```ts
-window.__bpTest = {
+registerTestHook({
   tick(n: number): void;                  // n fixed steps, synchronous
   <verb>AtStep(step: number, ...): void;  // schedule an input at an exact sim step
   state(): { phase: string; score: number; hash: number; plan?: unknown };
   reset(): void;
+  setScore(n: number): void;              // show this score in the run (the checks force 99,999 on a phone)
+  endRun(): void;                         // end the run now, as a loss: the end card shows
   perf?(): { calls: number; triangles: number };   // 3D games
   plan?(): unknown;                                 // when state() does not carry it
-};
+});
 ```
+
+`setScore` and `endRun` are what the platform's instrumented checks and
+`npm run smoke:hud` use to look at a five-digit score on a phone and to press
+Enter on the end card. A hand-written `window.__bpTest = {...}` under
+`bp_test=1` still counts.
 
 `state()` must include a trajectory or state hash folded per step. In test
 mode the rAF loop draws but does not step. The seed check runs the same

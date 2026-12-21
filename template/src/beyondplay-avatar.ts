@@ -57,8 +57,15 @@
 // AVATAR_FORMAT), and the host never names a look in a newer format, so a published game keeps drawing what it can
 // when the avatar standard changes. A look the answer marks newer anyway (`avatarKit.format`) is not built: the game
 // shows the library character `avatar.id` names.
+//
+// The fallback: fallbackAvatar() is a neutral figure built here from code, with no network, playing the shared moves
+// by name (idle, walk, run, jump, fall, land, slide, hit, knockout, cheer, victory, wave, clap, the dances). It is what
+// a game shows when the player's own avatar is late (the lifecycle's loading timeout, src/beyondplay-lifecycle.ts) or
+// cannot load at all, so play never starts on a grey capsule. The player's own still swaps in when it arrives.
+//
+//   lifecycle.need('avatar', hero.loadCharacter(), () => hero.showFallback());   // showFallback: show(fallbackAvatar())
 
-import type * as THREE from 'three';
+import * as THREE from 'three';
 
 import { AVATAR_FORMAT, AvatarKit, type Avatar } from './avatar-kit';
 import { clipsFor, loadCharacter, openLibrary, type LibraryCharacter } from './beyondplay-characters';
@@ -69,6 +76,147 @@ import {
 } from './beyondplay-platform';
 
 export type { LookCard, LookUnlockResult, ShopWindow };
+
+// ---------------------------------------------------------------- the fallback figure
+
+/** The answer the fallback figure stands for: no kit look, no library character, no network. */
+export const FALLBACK_AVATAR: PlayerAvatar = { kit: 'beyonder', id: 'fallback', look: { preset: 'fallback' }, source: 'default', model: null };
+
+const FB = { body: 'bp-fallback-body', torso: 'bp-fallback-torso', head: 'bp-fallback-head', armL: 'bp-fallback-arm-l', armR: 'bp-fallback-arm-r', legL: 'bp-fallback-leg-l', legR: 'bp-fallback-leg-r' } as const;
+type Part = keyof typeof FB;
+/** A pose: each part's rotation (x, y, z, radians) and the body's lift, sampled at a time in seconds. */
+type Key = { t: number; lift?: number; rot?: Partial<Record<Part, [number, number, number]>> };
+
+let fallbackParts: { body: THREE.Material; accent: THREE.Material; limb: THREE.BufferGeometry; arm: THREE.BufferGeometry; torso: THREE.BufferGeometry; head: THREE.BufferGeometry; visor: THREE.BufferGeometry } | null = null;
+function parts() {
+  // Shared by every fallback figure on the page: built once.
+  fallbackParts ??= {
+    body: new THREE.MeshStandardMaterial({ color: 0xd8d1c4, roughness: 0.55 }),
+    accent: new THREE.MeshStandardMaterial({ color: 0x35e0c8, emissive: 0x35e0c8, emissiveIntensity: 0.6, roughness: 0.3 }),
+    limb: new THREE.CapsuleGeometry(0.09, 0.66, 4, 10).translate(0, -0.42, 0),
+    arm: new THREE.CapsuleGeometry(0.065, 0.48, 4, 10).translate(0, -0.3, 0),
+    torso: new THREE.CapsuleGeometry(0.19, 0.3, 4, 12).translate(0, 0.3, 0),
+    head: new THREE.SphereGeometry(0.16, 16, 12),
+    visor: new THREE.BoxGeometry(0.22, 0.07, 0.06),
+  };
+  return fallbackParts;
+}
+
+/** Keyframes to a clip: a quaternion track per part that moves, the body's lift as its position. */
+function clipOf(name: string, keys: Key[]): THREE.AnimationClip {
+  const tracks: THREE.KeyframeTrack[] = [];
+  const duration = keys[keys.length - 1].t;
+  const times = keys.map((k) => k.t);
+  if (keys.some((k) => k.lift)) tracks.push(new THREE.VectorKeyframeTrack(`${FB.body}.position`, times, keys.flatMap((k) => [0, k.lift ?? 0, 0])));
+  const e = new THREE.Euler();
+  const q = new THREE.Quaternion();
+  for (const part of Object.keys(FB) as Part[]) {
+    if (!keys.some((k) => k.rot?.[part])) continue;
+    const values = keys.flatMap((k) => {
+      const [x, y, z] = k.rot?.[part] ?? [0, 0, 0];
+      return q.setFromEuler(e.set(x, y, z)).toArray() as number[];
+    });
+    tracks.push(new THREE.QuaternionKeyframeTrack(`${FB[part]}.quaternion`, times, values));
+  }
+  return new THREE.AnimationClip(name, duration, tracks);
+}
+
+/** Arms hang a little out from the body at rest. */
+const ARMS = (l = 0.12, r = -0.12, x = 0): Partial<Record<Part, [number, number, number]>> => ({ armL: [x, 0, l], armR: [x, 0, r] });
+const stride = (legs: number, arms: number, lean: number, lift: number, period: number): Key[] => [
+  { t: 0, rot: { legL: [legs, 0, 0], legR: [-legs, 0, 0], armL: [-arms, 0, 0.1], armR: [arms, 0, -0.1], torso: [lean, 0, 0] } },
+  { t: period / 4, lift, rot: { legL: [0, 0, 0], legR: [0, 0, 0], armL: [0, 0, 0.1], armR: [0, 0, -0.1], torso: [lean, 0, 0] } },
+  { t: period / 2, rot: { legL: [-legs, 0, 0], legR: [legs, 0, 0], armL: [arms, 0, 0.1], armR: [-arms, 0, -0.1], torso: [lean, 0, 0] } },
+  { t: (3 * period) / 4, lift, rot: { legL: [0, 0, 0], legR: [0, 0, 0], armL: [0, 0, 0.1], armR: [0, 0, -0.1], torso: [lean, 0, 0] } },
+  { t: period, rot: { legL: [legs, 0, 0], legR: [-legs, 0, 0], armL: [-arms, 0, 0.1], armR: [arms, 0, -0.1], torso: [lean, 0, 0] } },
+];
+const UP = 2.6; // arms raised over the head
+const sway = (name: string, hips: number, arms: (i: number) => [number, number], period: number): THREE.AnimationClip =>
+  clipOf(name, [0, 1, 2, 3, 4].map((i) => {
+    const s = i % 2 === 0 ? 1 : -1;
+    const [l, r] = arms(i);
+    return { t: (i * period) / 4, lift: i % 2 ? 0.04 : 0, rot: { body: [0, 0, s * hips], armL: [0, 0, l], armR: [0, 0, r], head: [0, 0, -s * hips] } };
+  }));
+
+/** Every move the fallback plays, by the shared names (and the runner pack's, where a game asks for those). */
+function fallbackClips(): Record<string, THREE.AnimationClip> {
+  const clips: Record<string, THREE.AnimationClip> = {
+    idle: clipOf('idle', [{ t: 0, rot: ARMS() }, { t: 1, lift: 0.015, rot: ARMS(0.16, -0.16) }, { t: 2, rot: ARMS() }]),
+    walk: clipOf('walk', stride(0.45, 0.35, 0.04, 0.03, 1)),
+    run: clipOf('run', stride(0.9, 0.8, 0.18, 0.06, 0.6)),
+    jump: clipOf('jump', [
+      { t: 0, rot: ARMS() }, { t: 0.1, lift: -0.08, rot: { ...ARMS(0.3, -0.3, 0.4), legL: [-0.3, 0, 0], legR: [-0.3, 0, 0] } },
+      { t: 0.35, rot: { ...ARMS(UP, -UP), legL: [0.5, 0, 0], legR: [-0.2, 0, 0] } }, { t: 0.7, rot: ARMS() },
+    ]),
+    fall: clipOf('fall', [{ t: 0, rot: { ...ARMS(2.2, -2.2), legL: [0.2, 0, 0], legR: [-0.2, 0, 0] } }, { t: 0.4, rot: { ...ARMS(2.0, -2.0), legL: [-0.2, 0, 0], legR: [0.2, 0, 0] } }, { t: 0.8, rot: { ...ARMS(2.2, -2.2), legL: [0.2, 0, 0], legR: [-0.2, 0, 0] } }]),
+    land: clipOf('land', [{ t: 0, lift: -0.1, rot: { ...ARMS(0.4, -0.4), torso: [0.25, 0, 0] } }, { t: 0.3, rot: ARMS() }]),
+    slide: clipOf('slide', [{ t: 0, lift: -0.35, rot: { torso: [-0.6, 0, 0], legL: [-1.2, 0, 0], legR: [-1.1, 0, 0], ...ARMS(0.5, -0.5, -0.4) } }, { t: 0.75, lift: -0.35, rot: { torso: [-0.6, 0, 0], legL: [-1.2, 0, 0], legR: [-1.1, 0, 0], ...ARMS(0.5, -0.5, -0.4) } }]),
+    hit: clipOf('hit', [{ t: 0, rot: ARMS() }, { t: 0.12, rot: { torso: [-0.45, 0, 0], head: [-0.3, 0, 0], ...ARMS(0.8, -0.8) } }, { t: 0.4, rot: ARMS() }]),
+    knockout: clipOf('knockout', [{ t: 0, rot: ARMS() }, { t: 0.5, lift: 0.1, rot: { body: [-1.0, 0, 0], ...ARMS(1.2, -1.2) } }, { t: 1, lift: 0.12, rot: { body: [-1.45, 0, 0], ...ARMS(1.5, -1.5) } }]),
+    cheer: clipOf('cheer', [{ t: 0, rot: ARMS(UP, -UP) }, { t: 0.25, lift: 0.08, rot: ARMS(2.2, -2.2) }, { t: 0.5, rot: ARMS(UP, -UP) }, { t: 0.75, lift: 0.08, rot: ARMS(2.2, -2.2) }, { t: 1, rot: ARMS(UP, -UP) }]),
+    victory: clipOf('victory', [{ t: 0, rot: ARMS(0.3, -0.3) }, { t: 0.3, lift: 0.12, rot: ARMS(UP, -UP) }, { t: 0.6, rot: ARMS(2.3, -2.3) }, { t: 0.9, lift: 0.12, rot: ARMS(UP, -UP) }, { t: 1.2, rot: ARMS(2.3, -2.3) }]),
+    wave: clipOf('wave', [{ t: 0, rot: ARMS(0.12, -2.3) }, { t: 0.25, rot: ARMS(0.12, -2.8) }, { t: 0.5, rot: ARMS(0.12, -2.3) }, { t: 0.75, rot: ARMS(0.12, -2.8) }, { t: 1, rot: ARMS(0.12, -2.3) }]),
+    clap: clipOf('clap', [{ t: 0, rot: { armL: [-1.2, 0, -0.2], armR: [-1.2, 0, 0.2] } }, { t: 0.15, rot: { armL: [-1.2, 0, -0.45], armR: [-1.2, 0, 0.45] } }, { t: 0.3, rot: { armL: [-1.2, 0, -0.2], armR: [-1.2, 0, 0.2] } }]),
+    'dance-hiphop': sway('dance-hiphop', 0.12, (i) => (i % 2 ? [1.4, -0.3] : [0.3, -1.4]), 1),
+    'dance-samba': sway('dance-samba', 0.18, (i) => (i % 2 ? [0.9, -0.9] : [1.6, -1.6]), 0.8),
+    'dance-slide': sway('dance-slide', 0.08, () => [0.5, -0.5], 1.2),
+    'dance-ymca': sway('dance-ymca', 0.06, (i) => [[2.7, -2.7], [2.2, -1.0], [1.0, -2.2], [2.5, -2.5], [2.7, -2.7]][i] as [number, number], 1.6),
+    backflip: clipOf('backflip', [0, 1, 2, 3, 4].map((i) => ({ t: i * 0.25, lift: i === 0 || i === 4 ? 0 : 0.5, rot: { body: [(-i * Math.PI) / 2, 0, 0], ...ARMS(UP, -UP) } }))),
+  };
+  // The runner pack's names, and the other shared spellings, point at the same moves.
+  for (const [alias, name] of [['idle-neutral', 'idle'], ['run-jump', 'jump'], ['run-slide', 'slide'], ['hit-react', 'hit'], ['dance', 'dance-hiphop']] as const) clips[alias] = clips[name].clone();
+  for (const [alias, clip] of Object.entries(clips)) clip.name = alias;
+  return clips;
+}
+
+/**
+ * The kit's neutral figure: a person-shaped stand-in (a head with a lit visor, a body, two arms, two legs), 1.8 m, feet
+ * at y = 0, facing +Z, built from code with no network. Show it when the player's own avatar is late or cannot load
+ * (the lifecycle's timeout calls a need's fallback); it plays the shared moves by name through clips(), like any
+ * loaded avatar. A fresh figure every call; nothing to release.
+ */
+export function fallbackAvatar(): LoadedAvatar {
+  const p = parts();
+  const root = new THREE.Group();
+  root.name = 'bp-fallback';
+  const group = (name: string, x: number, y: number, z: number, parent: THREE.Object3D) => {
+    const g = new THREE.Group();
+    g.name = name;
+    g.position.set(x, y, z);
+    parent.add(g);
+    return g;
+  };
+  const mesh = (geometry: THREE.BufferGeometry, material: THREE.Material, parent: THREE.Object3D, y = 0, z = 0) => {
+    const m = new THREE.Mesh(geometry, material);
+    m.position.set(0, y, z);
+    parent.add(m);
+    return m;
+  };
+  const body = group(FB.body, 0, 0, 0, root);
+  const legL = group(FB.legL, -0.11, 0.86, 0, body);
+  const legR = group(FB.legR, 0.11, 0.86, 0, body);
+  const torso = group(FB.torso, 0, 0.86, 0, body);
+  const armL = group(FB.armL, -0.27, 0.56, 0, torso);
+  const armR = group(FB.armR, 0.27, 0.56, 0, torso);
+  const head = group(FB.head, 0, 0.78, 0, torso);
+  mesh(p.limb, p.body, legL);
+  mesh(p.limb, p.body, legR);
+  mesh(p.torso, p.body, torso);
+  mesh(p.arm, p.body, armL);
+  mesh(p.arm, p.body, armR);
+  mesh(p.head, p.body, head);
+  mesh(p.visor, p.accent, head, 0.02, 0.135);
+  armL.rotation.z = 0.12;
+  armR.rotation.z = -0.12;
+  const all = fallbackClips();
+  const character: LibraryCharacter = { id: 'fallback', root, bones: {}, meta: { fallback: true } };
+  return {
+    avatar: FALLBACK_AVATAR,
+    character,
+    moves: 'fallback',
+    clips: async (names) => Object.fromEntries(names.filter((n) => all[n]).map((n) => [n, all[n]])),
+  };
+}
 
 /** The look every player has until they choose, and the one a game shows when no host answers. */
 export const DEFAULT_AVATAR: PlayerAvatar = { kit: 'beyonder', id: 'beyonder-pink', look: { preset: 'pink' }, source: 'default', model: null };

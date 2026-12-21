@@ -15,7 +15,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { Animator } from './beyondplay-anim';
-import { DEFAULT_AVATAR, loadAvatar, loadPlayerAvatar, type LoadedAvatar } from './beyondplay-avatar';
+import { DEFAULT_AVATAR, fallbackAvatar, loadAvatar, loadPlayerAvatar, type LoadedAvatar } from './beyondplay-avatar';
 import { onAvatarChange, type PlayerAvatar } from './beyondplay-platform';
 import {
   arcPoint, depthOf, BALL_R, DEAD_STEPS, BOARD_BOTTOM, BOARD_GAP, BOARD_TOP, BOARD_W, FLIGHT_T, NET_DEPTH, RELEASE, RIM_R, RIM_Y, TUBE_R, WINDUP,
@@ -505,6 +505,21 @@ export class StreetScene {
     this.camera.updateProjectionMatrix();
   }
 
+  /** The kit's neutral figure in place of the stand-in, when the player's avatar is late (the lifecycle's loading
+   *  timeout) or cannot load. It takes no ticket of its own, so the player's look still replaces it when it arrives. */
+  showFallback(): void {
+    if (this.me || this.disposed) return;
+    void this.show(fallbackAvatar(), 0);
+  }
+
+  /** A point of the world on the screen, in CSS pixels, or null behind the camera (the first-play cue points at it). */
+  screenOf(x: number, y: number, z: number): { x: number; y: number } | null {
+    const v = new THREE.Vector3(x, y, z).project(this.camera);
+    if (v.z > 1) return null;
+    const r = this.renderer.domElement.getBoundingClientRect();
+    return { x: r.left + ((v.x + 1) / 2) * r.width, y: r.top + ((1 - v.y) / 2) * r.height };
+  }
+
   /** Load the player's avatar and its moves. Safe to fail: the stand-in keeps shooting. */
   async loadCharacter(): Promise<void> {
     // They saved another look and came back to the running game: swap it in. A look takes its ticket when it is
@@ -518,7 +533,7 @@ export class StreetScene {
     try {
       await this.show(await loadPlayerAvatar({ fallback: LOCAL }), ticket);
     } catch {
-      /* offline, or the asset host did not answer: the stand-in stays */
+      this.showFallback(); // offline, or the asset host did not answer
     }
   }
 

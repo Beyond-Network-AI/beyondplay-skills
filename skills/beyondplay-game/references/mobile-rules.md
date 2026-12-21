@@ -74,22 +74,36 @@ already playing.
 1. Boot straight into a playable state. No title screen, no tap-to-start, no
    mode gate before the game exists. A short intro fly-in is fine when touch
    skips it and it runs on the same clock as the game.
-2. No instruction text, ever: not "tap to", "swipe to", "hold to", "drag to",
-   "flick to", "how to play", "instructions", not even a fading hint. The feed
-   smoke fails on that regex in the DOM text. Wordless animated icon hints are
-   allowed. If a mechanic needs explaining, redesign it.
-3. Announce first paint once: call `window.BeyondPlay?.ready()` from inside
-   the first `requestAnimationFrame` callback after the first real draw, not
-   on `DOMContentLoaded`.
-4. Preboot hold: the feed pre-boots neighbour cards below the fold. Paint the
-   first frame at once but freeze the simulation until the iframe is in the
-   top-level viewport. Use `IntersectionObserver` on
-   `document.documentElement` with threshold `0.4`, and a 1.5 s fallback only
-   when `window.self === window.top`. Test mode (`bp_test=1`) is exempt. Do
-   not fire haptics or start music before the hold lifts.
-5. Idle survival: an untouched run must still be playing after 12 s. A
-   runner may still end on a real collision, but the first hazard sits far
-   enough out that a viewer sees the game first.
+2. No title screen and no instruction text: not "tap to", "swipe to", "hold
+   to", "drag to", "flick to", "how to play", "instructions", never a text
+   screen. A game with more than one control teaches through play instead:
+   one kit first-play cue (`FirstPlayCue` with the genre's `CUES` preset, in
+   `src/beyondplay-hud.tsx`: an animated hand or key and at most three words
+   on the first action, shown only on a player's first play of the game in
+   the cue's arm, `bp_first=1` and `bp_cue=1`, and gone after the first
+   success) and in-play cues (light what to touch with `lit`, one `Callout`
+   word at the moment it matters). If a mechanic still needs explaining,
+   redesign it.
+3. Run on the kit's lifecycle (`src/beyondplay-lifecycle.ts`). Declare what
+   the first screen needs with `lifecycle.need()` (the hero, the player's
+   avatar, first-screen assets) and call `lifecycle.firstFrame()` from inside
+   the first `requestAnimationFrame` callback after the first real draw, in
+   place of `BeyondPlay.ready()`. The kit sends `bp_ready` at Ready: when the
+   needs have loaded, or 8 s after the first frame with each late need's
+   fallback (12 s after navigation at the latest).
+4. Preboot hold: the feed pre-boots neighbour cards below the fold. The
+   lifecycle holds them: `lifecycle.running()` stays false until the iframe
+   is 40% in the top-level viewport (1.5 s on a page of its own), and again
+   while the page is hidden or a card has scrolled fully away. Step the
+   simulation and take input only while it is true. Test mode (`bp_test=1`)
+   is exempt. Do not fire haptics or start music before it is.
+5. Idle survival: the first run of a load opens safe. Until the first
+   meaningful input or 12 s of play, whichever comes first,
+   `lifecycle.safe()` is true: the world moves but the game forgives (no
+   damage, no loss). An untouched run must still be playing 12 s after Ready.
+   A runner may still end on a real collision later, but the first hazard
+   sits far enough out that a viewer sees the game first. Count the safe
+   opening in engine steps so a duel replays the same.
 6. Restart both ways: an in-page replay button on the end card and the
    parent's `bp_play_again` message both start a fresh run with score 0.
 7. Swipe games report late: on `bp_game_over` the feed covers the game with
@@ -102,9 +116,16 @@ already playing.
 
 ## Loading
 
-- Keep the first-playable bundle small; stream heavy assets after `bp_ready`.
-- Never show your own loading screen; the platform shows the poster and
-  cross-fades on `bp_ready`.
+- Keep the first-playable bundle small; draw the first frame from code, then
+  load what the first screen needs and declare it with `lifecycle.need()`;
+  stream everything else after Ready.
+- Never show a loading screen of your own. The scene draws from the first
+  frame; the HUD kit shows its small loading mark over it while the game
+  preloads, and the platform cross-fades its poster on `bp_ready`.
+- A slow avatar never blocks play: at the loading timeout the hero shows the
+  kit's neutral figure (`fallbackAvatar()`, `showFallback()` in the starters'
+  scenes) and the player's own swaps in when it arrives. No run is played with
+  a grey capsule.
 - Feed smokes expect the running HUD within about 4 to 5 s of a plain load on
   a device with a GPU.
 

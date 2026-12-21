@@ -19,6 +19,7 @@ submission decides.
 | 4 | `npm run conformance -- games/<slug>` | `CONFORMANT` | `CONFORMANCE-FAIL:` |
 | 5 | `npm run smoke:idle -- games/<slug>` | `IDLE-OK` | `IDLE-FAIL:` |
 | 6 | `npm run smoke:keys -- games/<slug>` | `KEYS-OK` | `KEYS-FAIL:` |
+| 6a | `npm run smoke:hud -- games/<slug>` | `HUD-OK` | `HUD-FAIL:` |
 | 7 | `npm run smoke:perf -- games/<slug>` | `PERF-OK` | `PERF-WARN:` (findings), `PERF-FAIL:` (could not measure) |
 | 8 | `npm run typecheck -- games/<slug>` | `TYPECHECK-OK` | tsc errors |
 
@@ -177,10 +178,14 @@ call ran.
 ## 5. `smoke:idle` (IDLE-OK)
 
 Loads the built game top-level at 390 x 780 with no `bp_test` and no input,
-and watches the page text for 12 s (`--grace <seconds>` to change). A replay
-word ("again", "retry", "game over") inside the grace period fails it: the
-feed autoplays cards, and a card that dies before the viewer decides to play
-is a dead card.
+and watches the page text for 12 s (`--grace <seconds>` to change), the
+kit's safe opening (`SAFE_OPENING_MS` in `src/beyondplay-lifecycle.ts`). A
+replay word ("again", "retry", "game over") inside the grace period fails it,
+and so does the lifecycle reporting game over: the feed autoplays cards, and a
+card that dies before the viewer decides to play is a dead card. A game on the
+kit's lifecycle (`<html data-bp-phase>`) is timed from Ready, when its run can
+first move, and fails if it is still in Preload 10 s after load (the loading
+timeout is 8 s after the first frame); an older game is timed from load.
 
 ## 6. `smoke:keys` (KEYS-OK)
 
@@ -213,6 +218,26 @@ not reach (give `keys.setup`), the verb has a cooldown longer than `settle`
 loop, which does not step in test mode (apply the key on the next step, the
 way the pointer does). A verb the simulation ignores is a finding to fix, not
 a skip.
+
+## 6a. `smoke:hud` (HUD-OK)
+
+The kit's phone promises, checked through the test hook the way the
+platform's instrumented checks do, at 390 x 844 as a touch phone under
+`?bp_test=1`:
+
+- `setScore(99999)`: no two pieces of a HUD row overlap (`data-bp` stat,
+  timer, hearts, meter, hud-button, stick, price) and each stays on the
+  screen; a Stat whose number is cut off even at the smallest size fails it.
+- `endRun()`: the kit's end card shows with a title and Play again; Enter
+  150 ms after it shows does nothing (the key that ended the run must not
+  start the next), and Enter 600 ms later plays again into a fresh run
+  (`state()`: phase `playing`, score 0).
+- With `bp_first=1&bp_cue=1`, the first-play cue (when the game has one)
+  covers under 15% of the screen, sits clear of the HUD rows and says at most
+  three words. A game with none gets a note, not a failure.
+
+A hook without `setScore` and `endRun` (a game scaffolded before kit 6) passes
+at once with a note. Page errors fail it.
 
 ## 7. `smoke:perf` (PERF-OK)
 

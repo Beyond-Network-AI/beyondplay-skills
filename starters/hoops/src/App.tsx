@@ -6,7 +6,8 @@ import { getMatch } from './beyondplay-kit';
 import { haptic } from './haptics';
 import { bindKeys } from './keys';
 import { can, onCapabilities, request } from './beyondplay-platform';
-import { Callout, EndCard, Hud, HudButton, HudRow, Stat, Timer, setHudTheme, type Tone } from './beyondplay-hud';
+import { Callout, CUES, EndCard, FirstPlayCue, Hud, HudButton, HudRow, setHudTheme, Stat, Timer, type Tone } from './beyondplay-hud';
+import { lifecycle, registerTestHook } from './beyondplay-lifecycle';
 import { isMuted, loadSounds, play, setMuted, startMusic } from './beyondplay-audio';
 
 // The shell of the Street Hoops starter: one canvas, the HUD kit over it, an end
@@ -15,7 +16,7 @@ import { isMuted, loadSounds, play, setMuted, startMusic } from './beyondplay-au
 // how far up is the power, the slant is the aim, and the trajectory hint follows
 // the thumb until it lets go; a drag and release with a mouse does the same. On
 // a keyboard, Space held charges the power and its release shoots, the arrows or
-// A and D aim. Keep the loop, the hold, the ready call, the single submit, the
+// A and D aim. Keep the loop, the lifecycle calls, the single submit, the
 // replay paths and the test hook.
 const DT_MS = DT * 1000;
 const SWIPE = 22;       // pixels up before a drag shoots on release
@@ -62,6 +63,7 @@ export default function App() {
       onBoard: (v) => { scene.event('board', v); play('board', { volume: clamp(v / 7, 0.25, 0.8) }); },
       onBounce: (v) => play('bounce', { volume: clamp(v / 9, 0.08, 0.45) }),
       onMake: (m) => {
+        lifecycle.success(); // the first basket clears the first-play cue
         scene.made(g, m);
         play('net', { volume: 0.8 });
         play(m.swish ? 'swish' : 'score', { volume: 0.6 });
@@ -112,7 +114,7 @@ export default function App() {
     // The test hook: the checks step the engine through tick(n) and play it through the verbs.
     if (testMode) {
       const at = (step: number, input: Input) => g.inputAtStep(step, input);
-      (window as any).__bpTest = {
+      registerTestHook({
         shootAtStep: (step: number, aim: number, power: number) => at(step, { kind: 'shoot', aim, power }),
         aimAtStep: (step: number, aim: number, power: number) => at(step, { kind: 'aim', aim, power }),
         steerAtStep: (step: number, dir: number) => at(step, { kind: 'steer', dir }),
@@ -149,24 +151,18 @@ export default function App() {
           };
         },
         perf: () => scene.perf(),
+        setScore: (n: number) => g.forceScore(n), // the checks show a five-digit score on a phone
+        endRun: () => g.endNow(),                 // and reach the end card
         reset,
-      };
+      });
     }
 
-    // Preboot hold: the feed boots neighbour cards early. Paint, but do not run
-    // the simulation until this iframe is in the top-level viewport.
-    const live = { current: testMode };
-    try {
-      const io = new IntersectionObserver((es) => {
-        if (es.some((e) => e.isIntersecting && e.intersectionRatio >= 0.4)) { live.current = true; io.disconnect(); }
-      }, { threshold: [0, 0.4, 1] });
-      io.observe(document.documentElement);
-      if (!testMode) setTimeout(() => { if (!live.current && window.self === window.top) live.current = true; }, 1500);
-    } catch { live.current = true; }
+    // The pre-boot hold (the feed boots neighbour cards early) lives in the lifecycle now: nothing steps or acts
+    // before Ready, while the card waits below the fold, or while the page is hidden (lifecycle.running()).
 
     // Input: pointer events first (a swipe, or a drag and release), keys as an
     // addition. Every input is recorded and applied by the engine on its next step.
-    const act = (fn: () => void) => { if (g.phase === 'playing' && live.current) fn(); };
+    const act = (fn: () => void) => { if (g.phase === 'playing' && lifecycle.running()) { lifecycle.input(); fn(); } };
     // Full power is a swipe up half the screen's height: a thumb's reach in portrait.
     const reach = () => Math.max(150, window.innerHeight * 0.5);
     let drag: { id: number; x: number; y: number; aiming: boolean } | null = null;
@@ -224,20 +220,20 @@ export default function App() {
     let last = performance.now(); // render clock only; the engine counts steps
     let acc = 0;
     let raf = 0;
-    let readySent = false;
+    let firstDrawn = false;
     const frame = (now: number) => {
       const dtSec = Math.min(0.1, (now - last) / 1000);
       last = now;
-      if (!testMode && live.current) {
+      if (!testMode && lifecycle.running()) {
         acc += dtSec * 1000;
         while (acc >= DT_MS) { g.stepOnce(); acc -= DT_MS; }
       }
       scene.draw(g, dtSec);
-      if (!readySent) {
-        readySent = true;
-        (window as any).BeyondPlay?.ready?.(); // after the first real draw
-        // Everything heavier loads after the first frame and never blocks play.
-        void scene.loadCharacter();
+      if (!firstDrawn) {
+        firstDrawn = true;
+        lifecycle.firstFrame(); // after the first real draw: the kit says bp_ready once the avatar is in, or at its timeout
+        // Everything heavier loads after the first frame; only the avatar holds play, and only up to the timeout.
+        lifecycle.need('avatar', scene.loadCharacter(), () => scene.showFallback()); // play waits for it, up to the timeout
         request('player.stats')
           .then((stats) => { if (stats && typeof stats.best === 'number') bestRef.current = Math.max(bestRef.current ?? stats.best, stats.best); })
           .catch(() => { /* signed out, or no host: no best until a run sets one */ });
@@ -289,12 +285,15 @@ export default function App() {
           </>}
         />
         {callout && <Callout key={callout.id} text={callout.text} tone={callout.tone} />}
+        {/* The first-play cue: a swipe up from under the ball, toward the hoop. */}
+        <FirstPlayCue {...CUES.runner({ at: () => ({ x: window.innerWidth / 2, y: window.innerHeight * 0.74 }), toward: 'up', words: 'Swipe up', keyHint: 'Space' })} />
       </Hud>
       {over && (
         <EndCard
           score={over.score}
           best={over.best}
           title="Final"
+          reason="The buzzer went"
           lines={[`${over.makes} of ${over.shots} made`, `Best streak ${over.bestStreak}`, `${over.swishes} swish${over.swishes === 1 ? '' : 'es'}`]}
           onPlayAgain={() => resetRef.current()}
           onShare={canShare ? () => { request('share', { score: over.score }).catch(() => {}); } : undefined}
