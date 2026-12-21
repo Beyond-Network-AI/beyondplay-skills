@@ -16,6 +16,8 @@ After `npm run new-game -- <slug> "Display Name"`:
 | `src/main.tsx` | platform | `window.BeyondPlay` shell, parent auth listener, WebKit image hardening, React mount of `./App`. |
 | `src/beyondplay-kit.ts` | platform | `defineChallenge`, `defineSoloGame`, `declareUses`, `declareHero`, `defineDisplay`, `DEFAULT_DISPLAY`, `getMatch`, `onMatchResult`, `buildManifest`, `BP_KIT_VERSION` (6). |
 | `src/beyondplay-lifecycle.ts` | platform | `lifecycle` (`need`, `firstFrame`, `running`, `safe`, `input`, `success`, `over`, `replay`, `boot`), `registerTestHook`, `isTestMode`, `LOADING_TIMEOUT_MS`, `SAFE_OPENING_MS`: the game lifecycle (section 4a) and the test hook (section 6). Import it; do not edit it. |
+| `src/beyondplay-camera.ts` | platform | `createCamera`, `CAMERAS`, `CAMERA_PRESETS`, `fitDistance`, `framingOf`: four named camera framings for a three.js game (`followBehind`, `side`, `top`, `wide`), each fitted to the screen's shape, with a smooth follow (section 5g). Import it; do not edit it. |
+| `src/beyondplay-tune.ts` | platform | `defineTunables`, `onTune`, `tunables`, `tuneValues`, `setTune`, `canTune`: the game's main numbers, declared in the config and tuned live from the preview (section 5h). Import it; do not edit it. |
 | `src/beyondplay-platform.ts` | platform | `request`, `capabilities`, `can`, `onCapabilities`, `onAvatarChange`: the platform capabilities (section 9). Import it; do not edit it. |
 | `src/haptics.ts` | platform | `haptic(kind)` helper. Import it; do not edit it (an edited copy is scanned as the game's own code). |
 | `src/beyondplay-audio.ts` | platform | `loadSound`, `play`, `startMusic`, `setMuted`: sound effects and a music loop (section 5a). Import it; do not edit it. |
@@ -54,8 +56,11 @@ lands on the declared board.
 
 ```ts
 import { defineChallenge, defineSoloGame } from './beyondplay-kit';
+import { defineTunables } from './beyondplay-tune';
 export const challenge = defineChallenge({ /* fields below */ });
 export const game = defineSoloGame({ challenge });
+// the game's main numbers, one per line (section 5h):
+export const tune = defineTunables({ speed: { value: 8, min: 5, max: 12, step: 0.5, label: 'Speed', unit: 'm/s' } });
 // optional, when the view adapts to a wide screen or keys play the game (add defineDisplay
 // to the import; see the hosted-build note under defineDisplay below):
 // export const display = defineDisplay({ orientation: 'any', input: ['touch', 'mouse', 'keyboard'],
@@ -259,6 +264,7 @@ Messages the game receives from the parent:
 | `bp_play_again` | Restart in place (the lifecycle moves to `replay`). |
 | `bp_boot` | `{ firstPlay, cue }`: the boot context when the host could not put it in the URL (`bp_first`, `bp_cue`); the URL wins. Read by the lifecycle. |
 | `bp_match_result` | `{ result: MatchResult }` once a duel resolves. |
+| `bp_tune` | `{ values?: { [key]: number } }`: the preview changes tunables live (section 5h); honoured only in a dev build or under `bp_test=1`, answered with `bp_tunables`. An empty one is a question. |
 | `accelerate:auth` | Auth proof from an allowed parent origin (the platform's origins and their subdomains); handled by `main.tsx`, never by the game. |
 
 Messages the game sends: `bp_ready`, `bp_game_over`, `bp_progress`,
@@ -266,7 +272,9 @@ Messages the game sends: `bp_ready`, `bp_game_over`, `bp_progress`,
 lifecycle (section 4a) `bp_lifecycle` `{ phase, at }` once per phase change,
 `bp_first_input` `{ at }` on the first meaningful input of each run and
 `bp_first_success` `{ at }` on the first successful interaction of the load
-(`at`: ms since the page's time origin).
+(`at`: ms since the page's time origin), and from the tunables (section 5h)
+`bp_tunables` `{ tunables, values }` once at boot and in answer to every
+`bp_tune`, in a dev build or under `bp_test=1` only.
 
 ### URL parameters read by the shell
 
@@ -279,6 +287,7 @@ lifecycle (section 4a) `bp_lifecycle` `{ phase, at }` once per phase change,
 | `bp_test` | `1` enables the test hook (section 6). Smokes load `/?bp_test=1&bp_seed=<seed>&bp_match=smoke`. |
 | `bp_first` | `1` when this is the player's first play of the game (per account; per device for a guest). Read by the lifecycle. |
 | `bp_cue` | `1` when the player is in the first-play cue's arm of the experiment (absent: no cue). The cue shows only with both. |
+| `bp_tune` | `speed:10,lives:2`: tunables' values at boot (section 5h), in a dev build or under `bp_test=1` only; a published build ignores it. |
 
 The seed bootstrap is a safety net that the platform injects before every
 published bundle; the template keeps a byte-identical copy. Do not rely on the
@@ -706,30 +715,32 @@ loop from the asset library (credited in `CREDITS.md`), the HUD kit and the play
 animated. Start from the starter that is nearest your idea and change it; keep its shape.
 
 - `runner`: three lanes, obstacles to dodge, jump or slide under, coins, sixty seconds or three
-  hits. The runner is the player's own avatar (`loadPlayerAvatar`, every avatar kit declared), playing
+  hits. The camera is the kit's `followBehind` (section 5g); the tunables are the speed, the room between rows and
+  the lives. The runner is the player's own avatar (`loadPlayerAvatar`, every avatar kit declared), playing
   the runner's sprint, jump, slide, hit and knockout made for the bull, fitted to its body with
   `me.kitAvatar.fit(...)`. three.js; measured with five looks, 8 to 16 draw calls and 18,000 to 42,000
   triangles (the heaviest dressed apes add about 20,000 more).
 - `platformer`: a sixty-second climb up floating platforms drawn from the seed (gaps, swinging
-  platforms, springs, stars, checkpoints); a fall returns the player to the last checkpoint. A
+  platforms, springs, stars, checkpoints); a fall returns the player to the last checkpoint. Tunable: the speed. A
   camera-relative stick and one jump button. The player's own avatar with its shared idle, run,
   jump, fall, land and victory. three.js; measured with nine looks, 11 to 20 draw calls and 40,000 to
   64,000 triangles.
 - `arena`: a round neon arena, ninety seconds or three hits, a stick and one dash that hops clear of
-  hazards; seeded waves of sweeping and sliding lasers, dropping tiles and chasing drones; gems. The
+  hazards; seeded waves of sweeping and sliding lasers, dropping tiles and chasing drones; gems. Tunables: the speed,
+  the dash cooldown and the lives. The
   player's own avatar with its shared idle, run, jump, fall and victory. three.js; measured with five
   looks, 22 to 32 draw calls and 23,000 to 48,000 triangles.
 - `hoops`: sixty seconds of street basketball: swipe up to shoot (or hold and release Space), the ball
   on a real arc with rim and board bounces, a streak multiplier, and a hoop that moves or slides
-  every three makes (seeded). The player's own avatar playing a jump shot, cheer and victory.
+  every three makes (seeded). Tunables: the aim help and the makes per spot. The player's own avatar playing a jump shot, cheer and victory.
   three.js; measured with nineteen looks, 29 to 38 draw calls and 24,000 to 55,000 triangles.
 - `dance`: a rhythm game on a club stage: notes in four lanes to one music loop at a fixed tempo,
-  Perfect, Good or Miss, a combo multiplier, a chart drawn from the seed. The player's own avatar
+  Perfect, Good or Miss, a combo multiplier, a chart drawn from the seed. Tunable: the timing window. The player's own avatar
   dances while the combo holds (hip-hop, samba, slide, YMCA, a backflip on a big combo) and stumbles
   on a miss. three.js; measured with three looks, 31 to 45 draw calls and 19,000 to 46,000
   triangles.
 - `explorer`: sixty seconds in a small night park: coins and stars from the seed, a bonus star every
-  fifteen seconds, blocks, ramps and hover pads to jump onto. The park's layout is plain data in
+  fifteen seconds, blocks, ramps and hover pads to jump onto. Tunables: the speed and the jump. The park's layout is plain data in
   the engine, so it reshapes into any collect-things-in-a-world game. The player's own avatar with
   its shared idle, walk, run, jump, land, wave and cheer. three.js; measured with seven looks, 24 to
   27 draw calls and 38,000 to 62,000 triangles.
@@ -842,6 +853,75 @@ run of that duel counts, and a duel never starts from a score made in a solo run
 A game's own currency (gems, coins) is earned by playing and never sold. Nothing is sold in a
 test run: with no host, `storeItems()` answers `[]`. What a player holds is never an advantage:
 the avatar they wear and their items (section 9) change only how a run looks and sounds.
+
+## 5g. Camera presets
+
+`src/beyondplay-camera.ts` gives a three.js game four named framings, so the camera is one word, not a round of
+"too close" and "the camera is in front of him so we can't see the obstacles":
+
+```ts
+import { createCamera } from './beyondplay-camera';
+
+const rig = createCamera('followBehind', { target: () => hero.position, heading: () => hero.rotation.y });
+rig.resize(width, height);    // every resize: the distance is fitted to the screen's shape
+rig.snap();                   // the first frame and a new run: in place at once
+rig.update(dt);               // every frame, before rendering, on the render clock
+renderer.render(scene, rig.camera);
+rig.use('side');              // another framing, eased in half a second
+rig.set({ zoom: 1.2 });       // further out; { see: 24 } further ahead; { room: 4 } wider either side
+rig.shake(0.3);               // a hit
+```
+
+| Framing | Use it for | What it keeps in view (the hero's frame) |
+|---|---|---|
+| `followBehind` | runners, racers, flyers: the player moves away from the screen | the hero low in the middle, 2.4 m either side, the way ahead to the horizon |
+| `side` | platformers, side-scrollers (`around: -90` runs to the left) | the hero, a jump above it, 5.5 m ahead and 2 m behind |
+| `top` | top-down arenas, mazes, twin-stick shooters, tower defence | a ring of ground 3.5 m around the hero, more ahead than behind |
+| `wide` | a whole arena or board on one screen; set `room` to its radius | 7 m around the point followed, drifting after it |
+
+Each framing names the points that must stay on screen (the hero's feet and the top of a jump, `room` either side,
+`see` ahead, `back` behind) and a safe box clear of the HUD's rows (the top 15-16% and the bottom 12-14%). On every
+resize the camera stands back exactly as far as that screen shape needs: a tall phone needs the room either side, a
+desktop the feet and the jump, so one framing fits a 390 x 844 phone, a 9:16 phone and a 16:9 desktop. It follows
+tight along the heading and softer across it and up (`follow`), takes part of a jump (`rise`: 0 keeps the camera
+still), turns with the heading, and eases between framings. Every number in `CAMERAS` is a default; pass any of them
+in the options or to `set()`. A camera that must not pass through scenery (a chase camera in a park) keeps its own
+code: the starters `platformer` and `explorer` do. Look only: the engine never reads the camera.
+
+## 5h. Tunables
+
+The game's main numbers (speed, spawn rate, cooldowns, counts) are declared once in `src/beyondplay.config.ts` with
+`defineTunables` (`src/beyondplay-tune.ts`), read by the game where it uses them, and changed from the platform's
+preview without a rebuild: a creator moves a slider instead of asking for "a bit slower".
+
+```ts
+// src/beyondplay.config.ts: one tunable per line (the preview saves a slider into `value` there)
+export const tune = defineTunables({
+  speed:    { value: 8,   min: 5,   max: 12, step: 0.5, label: 'Speed', unit: 'm/s' },
+  spawnGap: { value: 1.2, min: 0.4, max: 3,  step: 0.1, label: 'Spawn every', unit: 's' },
+  lives:    { value: 3,   min: 1,   max: 5,  step: 1,   label: 'Lives' },
+});
+
+// src/game.ts: read where the number is used, never copied into a constant at import
+import { tune } from './beyondplay.config';
+this.speed = tune.speed;   // each step: a slider applies at once
+this.lives = tune.lives;   // in reset(): it applies from the next run
+```
+
+- Where the values come from: the declared `value`, except in the preview (a Vite dev build) and under the checks
+  (`?bp_test=1`), where the host may change them: `?bp_tune=speed:10,lives:2` in the URL at boot, or
+  `{ type: 'bp_tune', values: { speed: 10 } }` from the embedding page (only `window.parent`, or the app). The game
+  answers each `bp_tune` (an empty one is a question) and announces once at boot with
+  `{ type: 'bp_tunables', tunables: [{ key, value, default, min, max, step, label, unit }], values }`. A value is
+  clamped to its range and snapped to its step. `onTune(cb)` hears each change.
+- A published build always plays the declared values, so nothing a URL or a message says changes a run anyone
+  scores, and a duel stays the same for both players.
+- At most 12; a key is camelCase (`speed`, `spawnGap`); `min < max` with the value between; a positive `step` no
+  larger than the range (a count takes 1); a `label` of at most 24 characters and a `unit` of at most 8. The
+  validator names a broken one (`GAME_TUNABLES_INVALID`, review tier); it still plays its declared value, with no
+  slider.
+- Set `maxValue` from the tunables' extremes: the best an honest run can reach with every slider at its most
+  generous.
 
 ## 6. The test hook
 

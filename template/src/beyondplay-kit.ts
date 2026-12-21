@@ -16,7 +16,8 @@
 import type { CapabilityName } from './beyondplay-platform';
 
 /** Which kit this is. 6: the game lifecycle (src/beyondplay-lifecycle.ts), the first-play cue, the end card that
- *  reads the platform's best and takes Enter, the HUD that fits a phone, the scrolling Panel and registerTestHook.
+ *  reads the platform's best and takes Enter, the HUD that fits a phone, the scrolling Panel, registerTestHook, the
+ *  camera presets (src/beyondplay-camera.ts) and the tunables (src/beyondplay-tune.ts).
  *  The platform reads it to know what a game was built with, and to upgrade an older one. */
 export const BP_KIT_VERSION = 6;
 

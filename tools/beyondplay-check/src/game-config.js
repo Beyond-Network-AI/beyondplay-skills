@@ -6,7 +6,7 @@ import { existsSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { join } from 'node:path';
 import vm from 'node:vm';
-import { DOCS, GAME_STORE } from './limits.js';
+import { DOCS, GAME_STORE, GAME_TUNABLES } from './limits.js';
 
 export const CONFIG_REL = 'src/beyondplay.config.ts';
 const KIT_REL = 'src/beyondplay-kit.ts';
@@ -53,6 +53,9 @@ export async function checkConfig(gameDir, report) {
     report.error('GAME_CONFIG_BUILD_FAILED', CONFIG_REL, `${CONFIG_REL} throws when evaluated: ${firstLine(err)}`, 'The config must only call the kit\'s define* functions at import time; move game code and DOM access out of it.', { docs: DOCS.contract });
     return null;
   }
+
+  // The tunables the config declared with defineTunables (src/beyondplay-tune.ts records them on the bundle's global).
+  checkTunables(sandbox.__bpTunables, report);
 
   const exported = sandbox.module.exports || {};
   let manifest;
@@ -109,6 +112,39 @@ export async function checkConfig(gameDir, report) {
     report.error('GAME_CONFIG_BOARD_MISMATCH', CONFIG_REL, `submit() scored boards ${JSON.stringify(boards)} but the manifest declares '${unit.boardId}'.`, 'Do not wrap or re-implement submit(); restore src/beyondplay-kit.ts from the template.', { docs: DOCS.smoke });
   }
   return manifest;
+}
+
+const TUNE_KEY = new RegExp(GAME_TUNABLES.keyPattern);
+
+/**
+ * The tunables the config declares with defineTunables, against their limits. A tunable that breaks one still plays
+ * its declared value; the preview leaves out its slider, so each is a warning here (GAME_TUNABLES_INVALID).
+ * Returns the keys that pass (the `tunables` fact).
+ */
+export function checkTunables(decls, report) {
+  if (decls === undefined || decls === null) return [];
+  const bad = (what, fix) => report.warning('GAME_TUNABLES_INVALID', CONFIG_REL, `defineTunables: ${what}.`, fix, { docs: DOCS.tunables });
+  if (typeof decls !== 'object' || Array.isArray(decls)) { bad('the declaration is not an object of tunables', "defineTunables({ speed: { value: 8, min: 5, max: 12, step: 0.5, label: 'Speed' } })."); return []; }
+  const keys = Object.keys(decls);
+  if (keys.length > GAME_TUNABLES.maxTunables) bad(`${keys.length} tunables; a game declares at most ${GAME_TUNABLES.maxTunables}`, 'Keep the main numbers a creator tunes (speed, spawn rate, cooldowns, counts); the preview shows the first 12.');
+  const good = [];
+  for (const key of keys) {
+    const d = decls[key];
+    let ok = true;
+    const fail = (what, fix) => { ok = false; bad(what, fix); };
+    if (!TUNE_KEY.test(key)) fail(`'${key}' needs a camelCase key of letters and digits, starting with a lower-case letter, at most 32 characters`, "Name it like 'speed' or 'spawnGap'.");
+    if (!d || typeof d !== 'object') { fail(`'${key}' is not { value, min, max }`, '{ value: 8, min: 5, max: 12, step: 0.5 }.'); continue; }
+    const num = (v) => typeof v === 'number' && Number.isFinite(v);
+    if (!num(d.value) || !num(d.min) || !num(d.max)) fail(`'${key}' needs finite numbers for value, min and max`, 'Write them as plain numbers: { value: 8, min: 5, max: 12 }.');
+    else if (!(d.min < d.max)) fail(`'${key}' has min ${d.min} not below max ${d.max}`, 'min is the slider\'s left end, max its right.');
+    else if (d.value < d.min || d.value > d.max) fail(`'${key}' has the value ${d.value} outside ${d.min} to ${d.max}`, 'Widen the range or change the value.');
+    if (d.step !== undefined && (!num(d.step) || d.step <= 0 || (num(d.min) && num(d.max) && d.step > d.max - d.min))) fail(`'${key}' has the step ${JSON.stringify(d.step)}; a step is a positive number no larger than the range`, 'A count takes step: 1; a speed step: 0.5.');
+    if (d.label !== undefined && (typeof d.label !== 'string' || !d.label.trim() || d.label.trim().length > GAME_TUNABLES.maxLabel)) fail(`'${key}' needs a label of at most ${GAME_TUNABLES.maxLabel} characters`, 'Say what the slider changes, as the creator reads it: "Speed", "Spawn every".');
+    if (d.unit !== undefined && (typeof d.unit !== 'string' || d.unit.length > GAME_TUNABLES.maxUnit)) fail(`'${key}' needs a unit of at most ${GAME_TUNABLES.maxUnit} characters`, "'m/s', 's', 'x'.");
+    if (ok && good.length < GAME_TUNABLES.maxTunables) good.push(key);
+  }
+  report.fact('tunables', good);
+  return good;
 }
 
 const STORE_ID = new RegExp(GAME_STORE.idPattern);

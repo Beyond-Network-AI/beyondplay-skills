@@ -2,6 +2,15 @@
 // dist/beyondplay.json from it. Keep it to the define* calls: no DOM, no game
 // code, nothing that runs at import time beyond these declarations.
 import { defineChallenge, defineDisplay, defineSoloGame } from './beyondplay-kit';
+import { defineTunables } from './beyondplay-tune';
+
+// The game's main numbers (speed, spawn rate, cooldowns, counts), each with its range: the game reads them where it
+// uses them (src/game.ts: tune.sweep), the platform's preview shows each as a slider that applies live, and a
+// published game plays the values here. One per line, so the preview can save a slider into `value`. At most 12.
+export const tune = defineTunables({
+  sweep: { value: 1, min: 0.5, max: 2, step: 0.05, label: 'Sweep speed', unit: 'x' },
+  zone: { value: 1, min: 0.6, max: 1.6, step: 0.05, label: 'Zone size', unit: 'x' },
+});
 
 export const challenge = defineChallenge({
   metricLabel: 'Score',     // what the number means on the card: "Score", "Time", "Strokes"
@@ -9,7 +18,7 @@ export const challenge = defineChallenge({
   seed: true,               // true when content varies per play (then derive it from the seed)
   instanceKind: 'random',   // 'static' when every play is identical
   minValue: 0,
-  maxValue: 1500,           // the server rejects values outside the bounds
+  maxValue: 1500,           // the server rejects values outside the bounds (set it from the tunables' extremes)
 });
 
 // For a score-only game with no duel: `export const game = defineSoloGame({ uses: [...] });`

@@ -31,6 +31,8 @@
 //     BONUSES * BONUS_POINTS (255 as shipped). Set maxValue in
 //     src/beyondplay.config.ts just above it whenever these numbers change.
 
+import { tune } from './beyondplay.config';
+
 export const DT = 1 / 120;
 export const RUN_STEPS = Math.round(60 / DT); // a 60 second run
 export const BONUS_EVERY = Math.round(15 / DT); // a bonus star every 15 seconds
@@ -42,7 +44,10 @@ export const STAR_POINTS = 10;
 export const BONUS_POINTS = 25;
 export const MAX_SCORE = COINS * COIN_POINTS + STARS * STAR_POINTS + BONUSES * BONUS_POINTS;
 
-export const RUN_SPEED = 6.8;   // metres a second, the stick pushed all the way
+// The speed with the stick pushed all the way and the jump are tunables (src/beyondplay.config.ts): read where they
+// are used, so the preview's sliders apply at once.
+/** Metres a second, the stick pushed all the way (tune.speed, 6.8 as shipped). */
+export const runSpeed = () => tune.speed;
 const ACCEL = 40;               // m/s² toward the stick's speed on the ground
 const ACCEL_AIR = 16;
 const TURN = 14;                // rad/s the body turns toward where it moves
@@ -50,7 +55,6 @@ const VIEW_RATE = 1.4;          // rad/s the camera's heading swings behind a si
 const LATCH = 0.94;             // the stick keeps the heading it was pressed with while it stays within 20° of its direction
 const GRAVITY = 24;
 const FALL_GRAVITY = 1.35;      // falling is a little faster than rising: snappier jumps
-const JUMP_SPEED = 8.6;         // 1.54 m at the top, 0.67 s in the air on flat ground
 const COYOTE = Math.round(0.1 / DT);   // a jump still counts this long after walking off an edge
 const BUFFER = Math.round(0.12 / DT);  // a jump pressed this long before landing still happens
 export const RADIUS = 0.38;     // the body's one fixed hitbox, the same for every avatar
@@ -512,8 +516,8 @@ export class ParkGame {
       const dx = this.refX * -sy + -this.refZ * sx;
       const dz = this.refZ * -sy + this.refX * sx;
       const n = Math.sqrt(dx * dx + dz * dz) || 1;
-      wantX = (dx / n) * m * RUN_SPEED;
-      wantZ = (dz / n) * m * RUN_SPEED;
+      wantX = (dx / n) * m * runSpeed();
+      wantZ = (dz / n) * m * runSpeed();
       const f = rotateToward(this.fx, this.fz, dx / n, dz / n, TURN_COS, TURN_SIN);
       this.fx = f[0]; this.fz = f[1];
     } else { this.holdX = 0; this.holdY = 0; }
@@ -530,7 +534,7 @@ export class ParkGame {
       const mx = this.vx / sp, mz = this.vz / sp;
       const c = mx * this.viewX + mz * this.viewZ;          // the cosine of the run's angle off the heading
       const w = c >= 0 ? Math.min(1, (1 - c) * 1.5) : 1 + c * 0.5;
-      const turn = VIEW_RATE * (sp / RUN_SPEED) * w * DT;
+      const turn = VIEW_RATE * (sp / runSpeed()) * w * DT;
       if (turn > 0) {
         const v = rotateToward(this.viewX, this.viewZ, mx, mz, dcos(turn), dsin(turn));
         this.viewX = v[0]; this.viewZ = v[1];
@@ -639,7 +643,7 @@ export class ParkGame {
     if (this.buffer > 0 && (this.grounded || this.coyote > 0)) {
       this.buffer = 0; this.coyote = 0;
       this.grounded = false;
-      this.vy = JUMP_SPEED;
+      this.vy = tune.jump; // 8.6 as shipped: 1.54 m at the top, 0.67 s in the air on flat ground
       this.ev.onJump?.();
     }
     const floor = floorAt(this.x, this.z, this.y);

@@ -27,6 +27,8 @@
 //   - Set maxValue in src/beyondplay.config.ts from these numbers (maxScore()
 //     below is the most one chart can give; MAX_NOTES bounds every chart).
 
+import { tune } from './beyondplay.config';
+
 export const DT = 1 / 120;
 
 // The music: library music-modern/loop/electro-runner exactly as the asset host serves it, a 40-bar loop (75.1 s).
@@ -51,9 +53,10 @@ export const LANES = 4;
 export const PERFECT_WINDOW = 0.05;
 export const GOOD_WINDOW = 0.11;
 export const EARLY_WINDOW = 0.18;
-const PERFECT_STEPS = PERFECT_WINDOW / DT;
-const GOOD_STEPS = GOOD_WINDOW / DT;
-const EARLY_STEPS = EARLY_WINDOW / DT;
+// The windows scale with a tunable (src/beyondplay.config.ts: tune.timing, 1 as shipped), read on every tap.
+const perfectSteps = () => (PERFECT_WINDOW * tune.timing) / DT;
+const goodSteps = () => (GOOD_WINDOW * tune.timing) / DT;
+const earlySteps = () => (EARLY_WINDOW * tune.timing) / DT;
 
 export const POINTS_PERFECT = 100;
 export const POINTS_GOOD = 50;
@@ -286,10 +289,10 @@ export class DanceGame {
     const now = this.step;
     for (let i = this.open; i < this.notes.length; i++) {
       const n = this.notes[i];
-      if (n.step - EARLY_STEPS > now) break; // sorted by time: nothing later is in reach
-      if (n.judged !== OPEN || n.lane !== lane || now - n.step > GOOD_STEPS) continue;
+      if (n.step - earlySteps() > now) break; // sorted by time: nothing later is in reach
+      if (n.judged !== OPEN || n.lane !== lane || now - n.step > goodSteps()) continue;
       const off = now - n.step;
-      const kind = Math.abs(off) <= PERFECT_STEPS ? PERFECT : Math.abs(off) <= GOOD_STEPS ? GOOD : MISS;
+      const kind = Math.abs(off) <= perfectSteps() ? PERFECT : Math.abs(off) <= goodSteps() ? GOOD : MISS;
       this.judge(n, kind, off * DT * 1000);
       if (kind !== MISS) this.lastHit[lane] = now;
       this.ev.onTap?.(lane, 'note', 0);
@@ -333,8 +336,8 @@ export class DanceGame {
     while (this.open < this.notes.length) {
       const n = this.notes[this.open];
       if (n.judged === OPEN) {
-        if (this.step - n.step <= GOOD_STEPS) break;
-        this.judge(n, MISS, GOOD_WINDOW * 1000);
+        if (this.step - n.step <= goodSteps()) break;
+        this.judge(n, MISS, GOOD_WINDOW * tune.timing * 1000);
       }
       this.open += 1;
     }

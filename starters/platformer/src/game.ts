@@ -33,6 +33,8 @@
 //     star. Set maxValue in src/beyondplay.config.ts from these numbers: just
 //     above the best an honest run can reach.
 
+import { tune } from './beyondplay.config';
+
 export const DT = 1 / 120;
 export const RUN_STEPS = Math.round(60 / DT); // a 60 second run
 export const STAR_BONUS = 3;                  // points a star
@@ -40,7 +42,7 @@ export const STAR_BONUS = 3;                  // points a star
 // The player: one fixed hitbox for every avatar (a 0.35 m radius, 1.7 m tall, feet at y).
 export const RADIUS = 0.35;
 export const HEIGHT = 1.7;
-const RUN_SPEED = 6.5;          // metres a second
+// The running speed is a tunable (src/beyondplay.config.ts: tune.speed, 6.5 m/s as shipped), read every step.
 const ACCEL_GROUND = 55;        // metres a second, a second
 const DECEL_GROUND = 70;
 const ACCEL_AIR = 34;
@@ -363,8 +365,8 @@ export class ClimbGame {
     if (this.grounded) { const p = this.platforms[this.on]; this.x += p.dx; this.z += p.dz; }
 
     // Run toward the held direction; quicker on the ground than in the air.
-    const tx = this.moveX * RUN_SPEED;
-    const tz = this.moveZ * RUN_SPEED;
+    const tx = this.moveX * tune.speed;
+    const tz = this.moveZ * tune.speed;
     const held = this.moveX !== 0 || this.moveZ !== 0;
     const accel = this.grounded ? (held ? ACCEL_GROUND : DECEL_GROUND) : (held ? ACCEL_AIR : DECEL_AIR);
     let dvx = tx - this.vx;

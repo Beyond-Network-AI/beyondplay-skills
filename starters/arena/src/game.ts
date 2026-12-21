@@ -27,10 +27,11 @@
 //     the best possible score is known: (GEM_START + gems spawned) * GEM_POINTS
 //     + the survival bonus. Set maxValue in src/beyondplay.config.ts from it.
 
+import { tune } from './beyondplay.config';
+
 export const DT = 1 / 120;
 export const RUN_SECONDS = 90;
 export const RUN_STEPS = Math.round(RUN_SECONDS / DT);
-export const LIVES = 3;
 export const WAVE_STEPS = Math.round(15 / DT);   // a new wave every fifteen seconds
 export const WAVES = 6;
 
@@ -44,11 +45,13 @@ export const PLAYER_R = 0.32;   // the player's body, for every hit test (the sa
 const RIM = ARENA_R - 0.4;      // the player's centre stays inside this
 
 // ── Movement ─────────────────────────────────────────────────────────────────
-export const MOVE_SPEED = 5.4;            // metres a second at full stick
+// The speed at full stick, the dash cooldown (from the start of one dash to the next) and the lives are tunables
+// (src/beyondplay.config.ts): read where they are used, so the preview's sliders apply at once.
+const moveSpeed = () => tune.speed;                                  // metres a second at full stick
+const dashCooldown = () => Math.round(tune.dashCooldown / DT);       // steps
 const ACCEL = 16;                         // how fast the velocity follows the stick (1/s)
 export const DASH_SPEED = 12.5;
 export const DASH_STEPS = Math.round(0.36 / DT);   // the hop: 4.5 m, clear of every hazard while it lasts
-export const DASH_COOLDOWN = Math.round(1.25 / DT); // from the start of one dash to the next
 export const HOP_HEIGHT = 0.55;           // metres at the top of the hop (look and hit test agree)
 const SAFE_STEPS = Math.round(1.6 / DT);  // no second hit this soon after one
 const STUN_STEPS = Math.round(0.42 / DT); // knocked: no control for a moment
@@ -213,7 +216,7 @@ export class ArenaGame {
   step = 0;
   hash = 2166136261;  // FNV-1a fold of the visible state, per step
   wave = 0;
-  lives = LIVES;
+  lives = tune.lives;
   gems = 0;
   // The player: position, velocity, the way they face (a unit vector).
   x = 0; z = 0; vx = 0; vz = 0; fx = 0; fz = 1;
@@ -290,7 +293,7 @@ export class ArenaGame {
     this.phase = 'playing';
     this.finished = false;
     this.score = 0; this.step = 0; this.hash = 2166136261; this.wave = 0;
-    this.lives = LIVES; this.gems = 0;
+    this.lives = tune.lives; this.gems = 0;
     this.x = 0; this.z = 0; this.vx = 0; this.vz = 0; this.fx = 0; this.fz = 1;
     this.dashT = 0; this.dashCd = 0; this.safe = 0; this.stun = 0; this.lastHit = null;
     this.mx = 0; this.mz = 0; this.dx = 0; this.dz = 0;
@@ -320,7 +323,7 @@ export class ArenaGame {
   }
 
   /** The dash cooldown as the HUD shows it: 1 just used, 0 ready. */
-  get dashCharge(): number { return this.dashCd / DASH_COOLDOWN; }
+  get dashCharge(): number { return Math.min(1, this.dashCd / dashCooldown()); }
   /** Height of the hop, metres (0 on the ground). */
   get hop(): number { const u = 1 - this.dashT / DASH_STEPS; return this.dashT > 0 ? 4 * HOP_HEIGHT * u * (1 - u) : 0; }
   /** Seconds left on the clock. */
@@ -338,7 +341,7 @@ export class ArenaGame {
     const m = Math.sqrt(this.mx * this.mx + this.mz * this.mz);
     if (m > 25) { this.dx = this.mx / m; this.dz = this.mz / m; } else { this.dx = this.fx; this.dz = this.fz; }
     this.dashT = DASH_STEPS;
-    this.dashCd = DASH_COOLDOWN;
+    this.dashCd = dashCooldown();
     this.ev.onDash?.();
   }
 
@@ -481,13 +484,14 @@ export class ArenaGame {
       this.dashT -= 1;
       if (this.dashT === 0) {
         const s = Math.sqrt(this.vx * this.vx + this.vz * this.vz);
-        if (s > MOVE_SPEED) { this.vx *= MOVE_SPEED / s; this.vz *= MOVE_SPEED / s; }
+        const top = moveSpeed();
+        if (s > top) { this.vx *= top / s; this.vz *= top / s; }
         this.ev.onLand?.();
       }
     } else {
       const k = Math.min(1, (this.stun > 0 ? 4 : ACCEL) * DT);
-      const tx = this.stun > 0 ? 0 : (this.mx / 100) * MOVE_SPEED;
-      const tz = this.stun > 0 ? 0 : (this.mz / 100) * MOVE_SPEED;
+      const tx = this.stun > 0 ? 0 : (this.mx / 100) * moveSpeed();
+      const tz = this.stun > 0 ? 0 : (this.mz / 100) * moveSpeed();
       this.vx += (tx - this.vx) * k; this.vz += (tz - this.vz) * k;
     }
     this.x += this.vx * DT; this.z += this.vz * DT;

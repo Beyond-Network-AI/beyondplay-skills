@@ -42,8 +42,8 @@ Facts that shape every decision:
   inputs must reproduce the identical run.
 - Platform-owned files in the folder are never edited: `index.html` (except
   `<title>`), `src/main.tsx`, `src/beyondplay-kit.ts`, `src/cobi-kit.ts` and the
-  `src/beyondplay-*` helpers (audio, hud, lifecycle, anim, characters, save,
-  store). This is kit 6 (`BP_KIT_VERSION` in `src/beyondplay-kit.ts`). The
+  `src/beyondplay-*` helpers (audio, hud, lifecycle, camera, tune, anim,
+  characters, save, store). This is kit 6 (`BP_KIT_VERSION` in `src/beyondplay-kit.ts`). The
   hosted build installs the platform's own copies anyway; the validator fails a
   changed one.
 - Nothing is published from your machine. The creator MCP uploads the source,
@@ -162,6 +162,20 @@ export const challenge = defineChallenge({
 export const game = defineSoloGame({ challenge });
 ```
 
+The game's main numbers (speed, spawn rate, cooldowns, counts) are tunables,
+declared here one per line and read where the game uses them (`tune.speed`),
+so the creator tunes them with sliders in the preview instead of a new turn
+(contract section 5h). Set `maxValue` from their most generous values:
+
+```ts
+import { defineTunables } from './beyondplay-tune';
+
+export const tune = defineTunables({
+  speed: { value: 8, min: 5, max: 12, step: 0.5, label: 'Speed', unit: 'm/s' },
+  lives: { value: 3, min: 1, max: 5, step: 1, label: 'Lives' },
+});
+```
+
 A score-only game with no duel declares itself solo and reports runs with
 `game.endRun(score)`; the manifest then says `playerMode: 'single'`:
 
@@ -207,7 +221,11 @@ At game over call `challenge.submit(score)` exactly once. Listen for
 `window.BeyondPlay?.on('play_again', reset)`; the kit's `EndCard` is the
 in-page replay (a tap, Enter or Space). Place one `FirstPlayCue` with the
 genre's `CUES` preset in the HUD (contract section 5b). Fire haptics from
-event callbacks, never from the loop.
+event callbacks, never from the loop. A three.js game frames its camera with a
+kit preset, `createCamera('followBehind' | 'side' | 'top' | 'wide', { target })`
+from `src/beyondplay-camera.ts` (contract section 5g): fitted to every screen
+shape, the hero and what lies ahead always in view; `rig.set({ zoom })` or
+`{ see }` answers "too close" or "can't see what's coming".
 
 ### 5. Expose the test hook
 
@@ -367,6 +385,9 @@ Breaking any of these ships a broken game or a rejected one.
   first draw, step and take input only while `running()`, forgive while
   `safe()`, report `input()` and `success()`. A first run never ends before the
   first input or 12 seconds.
+- The main numbers are tunables (`defineTunables` in the config, read where
+  used); a three.js camera is a kit preset (`createCamera`) unless it must
+  steer round scenery.
 - Do not edit platform-owned files or `template/`.
 - Import only packages the kit's root `package.json` declares; the hosted
   build has exactly those and nothing else. Every addition grows every

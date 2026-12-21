@@ -384,6 +384,31 @@ describe('beyondplay-check game', () => {
     expect(r.facts.storeItems).toEqual(['ok-item']);
   });
 
+  it('records the declared tunables and names each one the preview cannot show as a slider', async () => {
+    let r = await checkGame(dir, { template: TEMPLATE });
+    expect(r.facts.tunables).toEqual(['sweep', 'zone']);
+    expect(codes(r)).not.toContain('GAME_TUNABLES_INVALID');
+    const config = join(dir, 'src/beyondplay.config.ts');
+    const entries = [
+      "ok: { value: 2, min: 1, max: 3, step: 1, label: 'Fine', unit: 's' }",
+      "Bad: { value: 2, min: 1, max: 3 }",
+      "upside: { value: 2, min: 3, max: 1 }",
+      "outside: { value: 9, min: 1, max: 3 }",
+      "notNumber: { value: 'fast', min: 1, max: 3 }",
+      "bigStep: { value: 2, min: 1, max: 3, step: 5 }",
+      `longLabel: { value: 2, min: 1, max: 3, label: '${'x'.repeat(25)}' }`,
+      "longUnit: { value: 2, min: 1, max: 3, unit: 'metres/s' + 's' }",
+    ];
+    writeFileSync(config, readFileSync(config, 'utf8').replace(/export const tune = defineTunables\(\{[\s\S]*?\n\}\);\n/, `export const tune = defineTunables({ ${entries.join(', ')} });\n`));
+    r = await checkGame(dir, { template: TEMPLATE });
+    const found = r.issues.filter((i) => i.code === 'GAME_TUNABLES_INVALID');
+    expect(found.every((i) => i.severity === 'warning' && i.tier === 'review' && i.path === 'src/beyondplay.config.ts')).toBe(true);
+    const text = found.map((i) => i.message).join('\n');
+    for (const part of ["'Bad' needs a camelCase key", "'upside' has min 3 not below max 1", "'outside' has the value 9 outside 1 to 3", "'notNumber' needs finite numbers", "'bigStep' has the step 5", "'longLabel' needs a label of at most 24", "'longUnit' needs a unit of at most 8"]) expect(text).toContain(part);
+    expect(found).toHaveLength(7);
+    expect(r.facts.tunables).toEqual(['ok']);
+  });
+
   it('counts more than 30 items', async () => {
     const config = join(dir, 'src/beyondplay.config.ts');
     const items = Array.from({ length: 31 }, (_, n) => `{ id: 'item-${n}', name: 'Item ${n}', price: 100 }`);
