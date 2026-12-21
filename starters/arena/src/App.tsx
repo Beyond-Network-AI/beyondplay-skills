@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
-import { ArenaGame, DT, HAZARD_KINDS, LIVES, RUN_SECONDS, tileAt, type HitCause } from './game';
+import { ArenaGame, DT, HAZARD_KINDS, RUN_SECONDS, tileAt, type HitCause } from './game';
 import { ArenaScene } from './scene';
-import { challenge, display } from './beyondplay.config';
+import { challenge, display, tune } from './beyondplay.config';
 import { getMatch } from './beyondplay-kit';
 import { haptic } from './haptics';
 import { can, onCapabilities, request } from './beyondplay-platform';
@@ -40,7 +40,7 @@ export default function App() {
   const bestRef = useRef<number | null>(null); // the player's best (player.stats), raised here when a run beats it
   const [score, setScore] = useState(0);
   const [gems, setGems] = useState(0);
-  const [lives, setLives] = useState(LIVES);
+  const [lives, setLives] = useState(tune.lives);
   const [left, setLeft] = useState(RUN_SECONDS);
   const [dashCd, setDashCd] = useState(0);
   const [muted, setMutedState] = useState(isMuted());
@@ -128,7 +128,7 @@ export default function App() {
     stickRef.current = moveStick;
     dashRef.current = dash;
 
-    const reset = () => { setOver(null); setGems(0); setLives(LIVES); setLeft(RUN_SECONDS); setDashCd(0); setCallout(null); streak = 0; g.reset(); scene.event('reset'); sendMove(); };
+    const reset = () => { setOver(null); setGems(0); setLives(tune.lives); setLeft(RUN_SECONDS); setDashCd(0); setCallout(null); streak = 0; g.reset(); scene.event('reset'); sendMove(); };
     resetRef.current = reset;
     (window as any).BeyondPlay?.on?.('play_again', reset);
 
@@ -292,7 +292,7 @@ export default function App() {
       <Hud>
         <HudRow
           at="top"
-          left={<><Stat value={score} large /><Hearts value={lives} max={LIVES} /></>}
+          left={<><Stat value={score} large /><Hearts value={lives} max={Math.max(lives, tune.lives)} /></>}
           center={<Timer seconds={left} />}
           right={<>
             <HudButton icon={muted ? 'mute' : 'sound'} label="Sound" onPress={() => { setMuted(!muted); setMutedState(!muted); }} />

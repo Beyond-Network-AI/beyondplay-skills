@@ -22,15 +22,21 @@
 //     keep the difficulty rising for as long as a run can last (the speed, how
 //     little room a row leaves) until nobody gets through; never let it go flat.
 //   - Set maxValue in src/beyondplay.config.ts from these numbers: just above
-//     the best an honest run can reach.
+//     the best an honest run can reach, with every tunable at its most generous.
+//
+// The main numbers (the speed, the room between rows, the lives) are tunables
+// declared in src/beyondplay.config.ts (src/beyondplay-tune.ts): read where
+// they are used, so the preview's sliders apply at once (the speed, the next
+// rows planned) or from the next run (the lives). A published game plays the
+// declared values, so a duel is the same for both players.
+
+import { tune } from './beyondplay.config';
 
 export const DT = 1 / 120;
 export const RUN_STEPS = Math.round(60 / DT); // a 60 second run
 export const LANES = [-1, 0, 1] as const;
-export const LIVES = 3;
 
-const SPEED_START = 8;      // metres a second
-const SPEED_END = 14;
+const SPEED_GAIN = 6;       // metres a second gained over the run, from tune.speed at the start
 const GRAVITY = 22;
 const JUMP_SPEED = 7;       // 0.64 s in the air, 1.1 m at the top
 const SLIDE_STEPS = Math.round(0.7 / DT);
@@ -92,9 +98,9 @@ export class RunnerGame {
   lane = 0;           // -1, 0, 1
   y = 0;              // height above the ground
   sliding = 0;        // steps of slide left
-  lives = LIVES;
+  lives = tune.lives;
   coins = 0;
-  speed = SPEED_START;
+  speed = tune.speed;
   rows: Row[] = [];
   coinList: Coin[] = [];
   private vy = 0;
@@ -135,7 +141,7 @@ export class RunnerGame {
         cells[0] = order[0]; cells[1] = order[1]; cells[2] = order[2];
       }
       this.rows.push({ z, cells, passed: false });
-      const gap = 14 + rng() * 6;
+      const gap = tune.gap + rng() * 6;
       // A line of five coins in one lane, in the middle of the gap to the next row.
       const lane = pick(LANES);
       for (let i = 0; i < 5; i++) this.coinList.push({ z: z + gap / 2 + (i - 2) * 1.6, lane, taken: false });
@@ -155,7 +161,7 @@ export class RunnerGame {
     this.finished = false;
     this.score = 0; this.step = 0; this.hash = 2166136261;
     this.z = 0; this.lane = 0; this.y = 0; this.vy = 0; this.sliding = 0;
-    this.lives = LIVES; this.coins = 0; this.speed = SPEED_START;
+    this.lives = tune.lives; this.coins = 0; this.speed = tune.speed;
     this.safe = 0; this.slideOnLand = false; this.nextRow = 0; this.nextCoin = 0;
     this.queue.clear();
     this.ev.onScoreChange?.(0);
@@ -221,7 +227,7 @@ export class RunnerGame {
     const inputs = this.queue.get(this.step);
     if (inputs) { this.queue.delete(this.step); for (const v of inputs) this.apply(v); }
 
-    this.speed = Math.min(SPEED_END, SPEED_START + (SPEED_END - SPEED_START) * (this.step / RUN_STEPS));
+    this.speed = tune.speed + SPEED_GAIN * Math.min(1, this.step / RUN_STEPS);
     this.z += this.speed * DT;
     while (this.z + PLAN_LEAD > this.planEnd) this.planChunk(); // the course never runs out
 

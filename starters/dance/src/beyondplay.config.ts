@@ -2,6 +2,13 @@
 // dist/beyondplay.json from it. Keep it to the define* calls: no DOM, no game
 // code, nothing that runs at import time beyond these declarations.
 import { defineChallenge, defineDisplay, defineSoloGame } from './beyondplay-kit';
+import { defineTunables } from './beyondplay-tune';
+
+// The run's main numbers: read by src/game.ts, shown as live sliders in the preview, played as declared once
+// published. One per line: the preview saves a slider into `value` here.
+export const tune = defineTunables({
+  timing: { value: 1, min: 0.6, max: 1.6, step: 0.05, label: 'Timing window', unit: 'x' },  // wider is easier
+});
 
 export const challenge = defineChallenge({
   metricLabel: 'Score',     // points: 100 a Perfect, 50 a Good, times the combo's multiplier (x1 to x4)

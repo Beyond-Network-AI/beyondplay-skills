@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
-import { RunnerGame, DT, LIVES, type Verb } from './game';
+import { RunnerGame, DT, type Verb } from './game';
 import { RunnerScene } from './scene';
-import { challenge } from './beyondplay.config';
+import { challenge, tune } from './beyondplay.config';
 import { getMatch } from './beyondplay-kit';
 import { haptic } from './haptics';
 import { can, onCapabilities, request } from './beyondplay-platform';
@@ -25,7 +25,7 @@ export default function App() {
   const cueRef = useRef<{ at: () => { x: number; y: number } | null; coin: () => { x: number; y: number } | null }>({ at: () => null, coin: () => null });
   const [score, setScore] = useState(0);
   const [coins, setCoins] = useState(0);
-  const [lives, setLives] = useState(LIVES);
+  const [lives, setLives] = useState(tune.lives);
   const [muted, setMutedState] = useState(isMuted());
   const [callout, setCallout] = useState<string | null>(null);
   const [over, setOver] = useState<null | { score: number; coins: number; metres: number; finished: boolean; reason: string }>(null);
@@ -59,7 +59,7 @@ export default function App() {
         challenge.submit(s); // exactly once per run, through the kit
       },
     });
-    const reset = () => { setOver(null); setCoins(0); setLives(LIVES); setCallout(null); g.reset(); scene.event('run'); };
+    const reset = () => { setOver(null); setCoins(0); setCallout(null); g.reset(); setLives(g.lives); scene.event('run'); };
     resetRef.current = reset;
     (window as any).BeyondPlay?.on?.('play_again', reset);
 
@@ -195,7 +195,7 @@ export default function App() {
       <Hud>
         <HudRow
           at="top"
-          left={<><Stat value={score} large /><Hearts value={lives} max={LIVES} /></>}
+          left={<><Stat value={score} large /><Hearts value={lives} max={Math.max(lives, tune.lives)} /></>}
           right={<>
             <HudButton icon={muted ? 'mute' : 'sound'} label="Sound" onPress={() => { setMuted(!muted); setMutedState(!muted); }} />
             <Stat icon="coin" value={coins} />

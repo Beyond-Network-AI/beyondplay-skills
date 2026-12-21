@@ -29,6 +29,8 @@
 // the buzzer still counts). Set maxValue in src/beyondplay.config.ts from these numbers: just above
 // the best an honest run can reach.
 
+import { tune } from './beyondplay.config';
+
 export const DT = 1 / 120;
 export const RUN_STEPS = Math.round(60 / DT); // a 60 second run
 
@@ -48,14 +50,14 @@ const APEX = 1.35;              // every shot tops out this high over the rim
 export const D_MIN = 3;         // power 0 lands the ball this deep, at rim height
 export const D_MAX = 9;         // power 1 this deep
 export const AIM_MAX = 0.55;    // the widest aim, metres sideways per metre of depth
-const ASSIST_SIDE = 0.5;        // a shot this close to the hoop sideways is drawn in
+// How close to the hoop sideways a shot is drawn in, and how many makes before the hoop moves, are tunables
+// (src/beyondplay.config.ts: tune.aimHelp, 0.5 m, and tune.hoopMoves, 3, as shipped), read where they are used.
 const ASSIST_DEPTH = 1;         // and this close in depth
 export const WINDUP = 18;       // steps from the shot to the ball leaving the hands
 const REARM = 36;               // steps from a shot's end (a make or a miss) to the next ball in hand
 const CHARGE_STEPS = Math.round(1.5 / DT); // a held key charges from nothing to full in 1.5 s, then back down
 const STEER = 0.45;             // aim per second while a steering key is held
 const MOVE_STEPS = 66;          // the hoop's glide to its next spot
-export const MAKES_PER_SPOT = 3;
 const LIVE_STEPS = Math.round(3.5 / DT); // a ball still in play after this is a miss
 /** Steps a finished ball stays on court (it drops through the net or bounces away), then goes. */
 export const DEAD_STEPS = Math.round(1.9 / DT);
@@ -342,7 +344,7 @@ export class HoopsGame {
     const d = depthOf(this.shotPower);
     // The ball is at FLIGHT_T after FLIGHT_STEPS - 1 more steps (it takes its first step now).
     const hoop = this.hoopAt(this.step + FLIGHT_STEPS - 1, this.at);
-    const tx = hoop.x + assist(this.shotAim * d - hoop.x, ASSIST_SIDE);
+    const tx = hoop.x + assist(this.shotAim * d - hoop.x, tune.aimHelp);
     const tz = hoop.z + assist(d - hoop.z, ASSIST_DEPTH);
     this.balls.push({
       x: RELEASE.x, y: RELEASE.y, z: RELEASE.z,
@@ -387,7 +389,7 @@ export class HoopsGame {
     const points = (swish ? 3 : 2) * mult;
     this.score += points;
     this.makesHere += 1;
-    if (this.makesHere >= MAKES_PER_SPOT) this.moveDue = true;
+    if (this.makesHere >= tune.hoopMoves) this.moveDue = true;
     this.shooter = 'rearm';
     this.shooterT = REARM;
     this.ev.onScoreChange?.(this.score);

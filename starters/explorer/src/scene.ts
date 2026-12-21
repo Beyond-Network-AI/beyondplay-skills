@@ -20,7 +20,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { Animator } from './beyondplay-anim';
 import { DEFAULT_AVATAR, fallbackAvatar, loadAvatar, loadPlayerAvatar, type LoadedAvatar } from './beyondplay-avatar';
 import { onAvatarChange, type PlayerAvatar } from './beyondplay-platform';
-import { COIN, LAMP, PARK, RUN_SPEED, STAR, TREE, rayDistance, type ParkGame } from './game';
+import { COIN, LAMP, PARK, STAR, TREE, rayDistance, runSpeed, type ParkGame } from './game';
 
 // Where no host answers (a local run, the creator's preview), the pink Beyonder,
 // built by the avatar kit like every player's look. Published, the platform
@@ -675,7 +675,7 @@ export class ParkScene {
 
   /** A footfall: a little dust at the feet. */
   footstep(x: number, y: number, z: number, speed: number, rng: () => number): void {
-    const n = speed > RUN_SPEED * 0.6 ? 3 : 1;
+    const n = speed > runSpeed() * 0.6 ? 3 : 1;
     for (let i = 0; i < n; i++) this.puff(x, y + 0.05, z, rng() * Math.PI * 2, 0.5 + rng() * 0.4, 0.38 + rng() * 0.12);
   }
 

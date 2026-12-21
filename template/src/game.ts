@@ -19,6 +19,12 @@
 // keeps sweeping. It is counted in steps and ends on an input, so it is part of
 // the deterministic run like any other input; the shell sets it when a run
 // starts, and the checks (?bp_test=1) never do.
+//
+// The main numbers are tunables (src/beyondplay.config.ts, src/beyondplay-tune.ts):
+// tune.sweep scales the marker's speed and tune.zone the lit zone. Read them where
+// they are used, so the preview's sliders apply live; a published game plays the
+// declared values, so a duel stays the same for both players.
+import { tune } from './beyondplay.config';
 
 // The logical space, 9:16: the shape of a Short or a Reel and of the desktop stage's portrait box.
 // The shell fits it to any window and paints the backdrop out to the edges (App.tsx).
@@ -85,7 +91,7 @@ export class TapTimingGame {
     // Draw the whole run plan up front so play-again and duels share it.
     this.rounds = [];
     for (let i = 0; i < ROUNDS; i++) {
-      const zoneWidth = 0.26 - i * 0.014;                    // 0.26 → 0.13, tighter each round
+      const zoneWidth = Math.min(0.5, (0.26 - i * 0.014) * tune.zone); // 0.26 → 0.13, tighter each round
       const zoneStart = 0.08 + rng() * (0.84 - zoneWidth);
       const speed = [1, 1.5, 2][Math.min(2, Math.floor(i / 4) + (rng() < 0.3 ? 1 : 0))];
       this.rounds.push({ zoneStart, zoneWidth, speed });
@@ -108,7 +114,7 @@ export class TapTimingGame {
   /** Marker position along the bar, 0..1, for a step inside the current round. */
   markerAt(roundStep: number, round = this.round): number {
     const r = this.rounds[Math.min(round, ROUNDS - 1)];
-    return ((roundStep * r.speed) / ROUND_STEPS) % 1;
+    return ((roundStep * r.speed * tune.sweep) / ROUND_STEPS) % 1;
   }
 
   /** Queue a tap at an exact simulation step (the test hook and the shell both use this). */

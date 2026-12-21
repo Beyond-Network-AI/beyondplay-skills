@@ -2,6 +2,13 @@
 // dist/beyondplay.json from it. Keep it to the define* calls: no DOM, no game
 // code, nothing that runs at import time beyond these declarations.
 import { defineChallenge, defineDisplay, defineSoloGame } from './beyondplay-kit';
+import { defineTunables } from './beyondplay-tune';
+
+// The run's main numbers: read by src/game.ts, shown as live sliders in the preview, played as declared once
+// published. One per line: the preview saves a slider into `value` here.
+export const tune = defineTunables({
+  speed: { value: 6.5, min: 5, max: 7, step: 0.1, label: 'Speed', unit: 'm/s' },
+});
 
 export const challenge = defineChallenge({
   metricLabel: 'Score',     // metres climbed plus three a star
@@ -11,10 +18,11 @@ export const challenge = defineChallenge({
   minValue: 0,
   // Just above the best an honest run can reach. A perfect climb (full speed on every link, no waiting for a swinging
   // platform, no fall, every star) reaches at most about 120 m and 290 points on the best of a thousand courses, 240 on
-  // an average one; the smoke driver's best over two hundred courses is about 205. Change it whenever the jump, the
-  // course, the run length or the scoring changes; the server rejects values outside the bounds, so a bug that lets
-  // a score run free cannot reach the board.
-  maxValue: 320,
+  // an average one, at the declared speed; the tunable's top speed (7 m/s, 8% faster) adds at most about 25. The smoke
+  // driver's best over two hundred courses is about 205. Change it whenever the jump, the course, the run length, the
+  // scoring or the speed's range changes; the server rejects values outside the bounds, so a bug that lets a score run
+  // free cannot reach the board.
+  maxValue: 350,
 });
 
 // `uses` names the platform capabilities the game asks for through

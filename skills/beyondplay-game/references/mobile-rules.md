@@ -50,7 +50,9 @@ Games live or die on phones. Every rule below has broken a shipped game once.
   (`docs/display.md`): a portrait game shows in a 9:16 box on a
   desktop, an `any` game on a wide stage.
 - `portrait` when the logical space is portrait. `any` only when the view
-  adapts (camera or field of view per aspect, HUD per aspect) and the render
+  adapts (camera or field of view per aspect, HUD per aspect; a three.js game
+  gets both from a kit camera preset, `createCamera` in
+  `src/beyondplay-camera.ts`, contract section 5g) and the render
   smoke passes at 1280 x 720 as well as 390 x 844. `landscape` only when the
   game cannot play in portrait (a warning: the feed letterboxes it).
 - The `any` rule: one simulation, one view space per orientation

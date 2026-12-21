@@ -8,7 +8,8 @@
 // src/cobi-kit.SOURCE.json, src/avatar-kit.SOURCE.json, src/crowd-copy.SOURCE.json) are not protected by the contract, so a
 // difference there is a warning (drift), not an error. src/beyondplay-audio.ts
 // src/beyondplay-hud.tsx (the HUD kit), src/beyondplay-lifecycle.ts (the game
-// lifecycle the HUD kit follows), src/beyondplay-anim.ts (character
+// lifecycle the HUD kit follows), src/beyondplay-camera.ts (the camera
+// presets), src/beyondplay-tune.ts (the tunables), src/beyondplay-anim.ts (character
 // animation), src/avatar-kit.ts (the avatars, synced like the loader by
 // scripts/sync-avatar-kit.mjs), src/crowd-copy.ts (an avatar in one draw call, synced the same way by
 // scripts/sync-crowd-copy.mjs) and src/beyondplay-save.ts (saved progress) are contract files a
@@ -29,9 +30,9 @@ import { fileURLToPath } from 'node:url';
 import { sha256, walk } from './files.js';
 import { DOCS } from './limits.js';
 
-export const CONTRACT_FILES = ['index.html', 'src/main.tsx', 'src/beyondplay-kit.ts', 'src/cobi-kit.ts', 'src/beyondplay-audio.ts', 'src/beyondplay-hud.tsx', 'src/beyondplay-lifecycle.ts', 'src/beyondplay-anim.ts', 'src/beyondplay-characters.ts', 'src/beyondplay-avatar.ts', 'src/avatar-kit.ts', 'src/crowd-copy.ts', 'src/beyondplay-save.ts', 'src/beyondplay-store.ts'];
+export const CONTRACT_FILES = ['index.html', 'src/main.tsx', 'src/beyondplay-kit.ts', 'src/cobi-kit.ts', 'src/beyondplay-audio.ts', 'src/beyondplay-hud.tsx', 'src/beyondplay-lifecycle.ts', 'src/beyondplay-camera.ts', 'src/beyondplay-tune.ts', 'src/beyondplay-anim.ts', 'src/beyondplay-characters.ts', 'src/beyondplay-avatar.ts', 'src/avatar-kit.ts', 'src/crowd-copy.ts', 'src/beyondplay-save.ts', 'src/beyondplay-store.ts'];
 /** Contract files a game may ship without: added after the first games were scaffolded, so absence is drift, not an error. */
-export const OPTIONAL_CONTRACT_FILES = new Set(['src/cobi-kit.ts', 'src/beyondplay-audio.ts', 'src/beyondplay-hud.tsx', 'src/beyondplay-lifecycle.ts', 'src/beyondplay-anim.ts', 'src/beyondplay-characters.ts', 'src/beyondplay-avatar.ts', 'src/avatar-kit.ts', 'src/crowd-copy.ts', 'src/beyondplay-save.ts', 'src/beyondplay-store.ts']);
+export const OPTIONAL_CONTRACT_FILES = new Set(['src/cobi-kit.ts', 'src/beyondplay-audio.ts', 'src/beyondplay-hud.tsx', 'src/beyondplay-lifecycle.ts', 'src/beyondplay-camera.ts', 'src/beyondplay-tune.ts', 'src/beyondplay-anim.ts', 'src/beyondplay-characters.ts', 'src/beyondplay-avatar.ts', 'src/avatar-kit.ts', 'src/crowd-copy.ts', 'src/beyondplay-save.ts', 'src/beyondplay-store.ts']);
 /** Starter files the template ships for the game to replace; never compared. */
 export const STARTER_FILES = new Set(['src/App.tsx', 'src/game.ts', 'src/scene.ts', 'src/beyondplay.config.ts', 'smoke.driver.mjs', 'src/viewport.ts', 'src/keys.ts']);
 

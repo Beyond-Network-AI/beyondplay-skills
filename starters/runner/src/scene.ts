@@ -6,10 +6,17 @@
 // animated through the platform Animator: the runner's sprint, jump, slide,
 // hit and knockout, made for the bull, fitted to its body. The look never
 // changes the run: the engine's lanes and boxes are the same for every avatar.
+//
+// The camera is the kit's followBehind framing (src/beyondplay-camera.ts): behind
+// and above the runner, the three lanes and the road ahead in view on a tall
+// phone and on a desktop alike. It follows the runner's lane changes and not its
+// jumps. Another framing is one word: createCamera('side', ...), or tune this
+// one with rig.set({ zoom: 1.2 }) (further out) or { see: 24 } (further ahead).
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { Animator, loadClips } from './beyondplay-anim';
 import { DEFAULT_AVATAR, fallbackAvatar, loadAvatar, loadPlayerAvatar, type LoadedAvatar } from './beyondplay-avatar';
+import { createCamera } from './beyondplay-camera';
 import { onAvatarChange, type PlayerAvatar } from './beyondplay-platform';
 import { HIGH, LOW, WALL, type RunnerGame } from './game';
 
@@ -105,7 +112,10 @@ function instanced(geometry: THREE.BufferGeometry, color: number, count: number,
 export class RunnerScene {
   private readonly renderer: THREE.WebGLRenderer;
   private readonly scene = new THREE.Scene();
-  private readonly camera = new THREE.PerspectiveCamera(62, 1, 0.1, 200);
+  private readonly follow = new THREE.Vector3(); // what the camera follows: the runner's drawn lane, on the ground
+  private readonly rig = createCamera('followBehind', { target: this.follow, room: LANE_W + 0.4 });
+  private readonly camera = this.rig.camera;
+  private snapCamera = true; // the first frame and a new run: the camera starts in place
   private readonly runner = new THREE.Group();
   private readonly standIn: THREE.Mesh;
   private readonly shadow: THREE.Mesh;
@@ -177,9 +187,7 @@ export class RunnerScene {
   resize(width: number, height: number): void {
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     this.renderer.setSize(width, height, false);
-    this.camera.aspect = width / height;
-    this.camera.fov = width > height ? 46 : 62; // a wide screen sees the same road, not more sky
-    this.camera.updateProjectionMatrix();
+    this.rig.resize(width, height); // the framing fits the screen's shape: the lanes on a tall phone, the road on a wide one
   }
 
   /** The kit's neutral figure in place of the stand-in, when the player's avatar is late (the lifecycle's loading
@@ -261,7 +269,7 @@ export class RunnerScene {
     if (name === 'hit') this.blink = 1;
     if (name === 'down' || name === 'run') this.blink = 0;
     if (name === 'down' || name === 'win') this.ended = name;
-    else if (name === 'run') this.ended = null;
+    else if (name === 'run') { this.ended = null; this.snapCamera = true; }
     if (!this.anim) return;
     if (name === 'land') { if (this.anim.state === 'jump') this.anim.play('run', { fade: 0.12 }); return; }
     this.anim.play(name, { restart: name === 'jump' || name === 'slide' || name === 'hit' });
@@ -334,8 +342,9 @@ export class RunnerScene {
       this.anim.update(dt);
     }
 
-    this.camera.position.set(this.x * 0.6, 3.6, g.z - 6.8);
-    this.camera.lookAt(this.x * 0.4, 1.4, g.z + 8);
+    this.follow.set(this.x * 0.6, 0, g.z); // part of a lane change: the road stays framed
+    if (this.snapCamera) { this.snapCamera = false; this.rig.snap(); }
+    this.rig.update(dt);
     this.renderer.render(this.scene, this.camera);
   }
 
