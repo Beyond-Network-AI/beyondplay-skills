@@ -15,6 +15,11 @@
 
 import type { CapabilityName } from './beyondplay-platform';
 
+/** Which kit this is. 6: the game lifecycle (src/beyondplay-lifecycle.ts), the first-play cue, the end card that
+ *  reads the platform's best and takes Enter, the HUD that fits a phone, the scrolling Panel and registerTestHook.
+ *  The platform reads it to know what a game was built with, and to upgrade an older one. */
+export const BP_KIT_VERSION = 6;
+
 /** One entry of `uses`: a capability name, player.items with the one collection the game asks
  *  for ('player.items:cobi'), or player.avatar with one avatar kit it shows ('player.avatar:ape';
  *  one entry per kit). The manifest carries the entries verbatim. */
