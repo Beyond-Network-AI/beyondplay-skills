@@ -158,8 +158,10 @@ A declaration the validator passes normalizes to itself.
 
 ### The key hint (the host renders it, never the game)
 
-A game never prints its key hints: no instruction text in a game. The host
-renders them from `display.keys`:
+A game never prints its key hints: no instruction text in a game. (The kit
+draws key caps itself where they belong: on a `HudButton` with `keyHint`, the
+stick's keys, and the first-play cue's key for a keyboard player.) The host
+renders the hint line from `display.keys`:
 
 - Labels: `arrows` "Arrow keys", `wasd` "WASD", `space` "Space", `enter`
   "Enter", `shift` "Shift", `up` `down` `left` `right` "↑" "↓" "←" "→", a

@@ -41,7 +41,8 @@ The ladder's steps, in order: the static validator (`PASS`), the build (`BUILD-O
 the render smoke (`RENDER-OK`, once per orientation the game declares), the seed smoke
 (`DETERMINISTIC`), conformance (`CONFORMANT`), the idle smoke (`IDLE-OK`), the keys
 smoke (`KEYS-OK`: each declared key moves the run; at once for a game without
-keyboard), the performance smoke (`PERF-OK`, or `PERF-WARN` with its findings) and the
+keyboard), the HUD smoke (`HUD-OK`: a 99,999 score fits a phone, Enter plays
+again on the end card, the first-play cue's size), the performance smoke (`PERF-OK`, or `PERF-WARN` with its findings) and the
 typecheck (`TYPECHECK-OK`). The performance smoke plays the game for a minute on a
 portrait phone viewport with the CPU throttled four times and reports the time to first
 frame (budget 5 s), the 95th percentile frame time (33 ms), draw calls and triangles
@@ -83,7 +84,11 @@ with an unlisted publish. `docs/AGENT.md` has the flags (`--offline`, `--no-publ
 
 One config file (`src/beyondplay.config.ts`). Portrait first, one thumb (a wide view
 and keys are declared with `defineDisplay`), 30 to 90 second runs, no title screen and
-no instruction text. Same seed plus same inputs reproduce the same run. One
+no instruction text: the kit's one first-play cue teaches the first action (a gesture
+and at most three words) and in-play cues light what to touch. Every game runs on the
+kit's lifecycle (`src/beyondplay-lifecycle.ts`): nothing moves before the hero has
+loaded, and a first run cannot end before the first input or 12 seconds. Same seed
+plus same inputs reproduce the same run. One
 `challenge.submit(score)` per run. No network beyond the platform, no wallet or token
 gating, no third-party brands without an agreement, every asset and track owned, CC0 or
 commercially licensed and named in `CREDITS.md`. The platform-owned files are never

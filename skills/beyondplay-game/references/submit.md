@@ -134,8 +134,12 @@ tags; a missing icon; a secret in the bundle.
 
 Human rejections seen so far:
 
-- Instruction text, a splash or tap-to-start gate, or an idle card that dies
-  before 12 s.
+- Instruction text, a title screen, a splash or tap-to-start gate, a loading
+  screen of the game's own, or an idle card that dies before 12 s. (The kit's
+  first-play cue and its loading mark are not these.)
+- A run that scores or ticks while the hero is still loading (the lifecycle's
+  `running()` not used), a stand-in capsule after Ready, a panel that cannot
+  scroll or close.
 - Art that does not match the game, or does not hold together as one style.
 - Third-party brands, characters or IP without an agreement; a missing fan
   disclaimer.

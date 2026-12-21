@@ -28,12 +28,22 @@ Facts that shape every decision:
   is not listed (`DISPLAY_PHONE_ONLY`). Build both from the start; never ask
   whether to. The template already declares Space or Enter to tap.
 - The feed is a swipe surface: the card is already playing when it scrolls in.
-  No title screen, no tap-to-start, no instruction text.
+  No title screen, no tap-to-start, no instruction text. A game with more than
+  one control teaches through play: one kit first-play cue (a gesture and at
+  most three words on the first action, gone after the first success) and
+  in-play cues (light what to touch, a word at the moment it matters).
+- Every game runs on the kit's lifecycle (`src/beyondplay-lifecycle.ts`):
+  Preload, Ready, a safe opening, active play, game over, replay. Nothing
+  scores, hurts or ticks before Ready (the hero and the first screen loaded, or
+  the loading timeout with the kit's neutral avatar), and a first run cannot
+  end before the first input or 12 seconds. The kit's small loading mark is the
+  only loading state; a game draws none of its own.
 - Duels: the platform hands both players the same seed. Same seed plus same
   inputs must reproduce the identical run.
 - Platform-owned files in the folder are never edited: `index.html` (except
   `<title>`), `src/main.tsx`, `src/beyondplay-kit.ts`, `src/cobi-kit.ts` and the
-  `src/beyondplay-*` helpers (audio, hud, anim, characters, save, store). The
+  `src/beyondplay-*` helpers (audio, hud, lifecycle, anim, characters, save,
+  store). This is kit 6 (`BP_KIT_VERSION` in `src/beyondplay-kit.ts`). The
   hosted build installs the platform's own copies anyway; the validator fails a
   changed one.
 - Nothing is published from your machine. The creator MCP uploads the source,
@@ -178,27 +188,45 @@ immediate form on the next step. Fold a trajectory hash every step. Expose
 
 React mounts one canvas, the HUD and the end card; nothing else. Pointer events
 only, with `setPointerCapture`. An accumulator loop over `requestAnimationFrame`
-steps the engine in fixed steps. Hold the simulation until the iframe is in the
-top-level viewport (preboot hold), then call `window.BeyondPlay?.ready()` after
-the first real draw. At game over call `challenge.submit(score)` exactly once.
-Listen for `window.BeyondPlay?.on('play_again', reset)` and also ship an
-in-page replay button. Fire haptics from event callbacks, never from the loop.
+steps the engine in fixed steps. The kit's lifecycle runs the rest
+(`src/beyondplay-lifecycle.ts`, contract section 4a):
+
+```ts
+import { lifecycle, registerTestHook } from './beyondplay-lifecycle';
+
+lifecycle.need('avatar', scene.loadCharacter(), () => scene.showFallback()); // what the first screen waits for
+lifecycle.firstFrame();               // after the first real draw, in place of BeyondPlay.ready()
+if (lifecycle.running()) step();      // the loop and every input: nothing moves before Ready or off screen
+lifecycle.input();                    // on a meaningful input
+lifecycle.success();                  // on the first thing that went right (clears the first-play cue)
+if (lifecycle.safe()) forgive();      // the first run's safe opening: nothing ends the run yet
+```
+
+The kit sends `bp_ready` at Ready and holds the feed's pre-boot hold for you.
+At game over call `challenge.submit(score)` exactly once. Listen for
+`window.BeyondPlay?.on('play_again', reset)`; the kit's `EndCard` is the
+in-page replay (a tap, Enter or Space). Place one `FirstPlayCue` with the
+genre's `CUES` preset in the HUD (contract section 5b). Fire haptics from
+event callbacks, never from the loop.
 
 ### 5. Expose the test hook
 
-When `?bp_test=1` is in the URL the game must expose:
+Register it with the kit; it exists only when `?bp_test=1` is in the URL:
 
 ```ts
-window.__bpTest = {
+registerTestHook({
   tick(n),                         // advance n fixed steps synchronously
   <verb>AtStep(step, ...args),     // your input verb, scheduled at an exact sim step
   state(),                         // { phase, score, hash, plan, ... }
   reset(),
-};
+  setScore(n),                     // show this score (the checks force 99,999 on a phone)
+  endRun(),                        // end the run now (the checks reach the end card)
+});
 ```
 
-In test mode the loop draws but never steps; stepping happens only through
-`tick`. The checks, and any agent debugging a live game, drive this hook.
+It becomes `window.__bpTest`. In test mode the loop draws but never steps;
+stepping happens only through `tick`. The checks, and any agent debugging a
+live game, drive this hook.
 
 Then teach the checks to play your game in `smoke.driver.mjs` at the game
 root: `play(t)` reaches game over with a score through your verb, and
@@ -219,8 +247,9 @@ npm run check-build -- games/<slug>     # -> BUILD-OK      vite build + manifest
 npm run smoke:render -- games/<slug>    # -> RENDER-OK     pixels, a played run, one bp_game_over, per declared orientation
 npm run smoke:seed -- games/<slug>      # -> DETERMINISTIC same seed, same run
 npm run conformance -- games/<slug>     # -> CONFORMANT    declaration matches behaviour and dist
-npm run smoke:idle -- games/<slug>      # -> IDLE-OK       an untouched run survives 12 s
+npm run smoke:idle -- games/<slug>      # -> IDLE-OK       Ready within the timeout, then an untouched run survives 12 s
 npm run smoke:keys -- games/<slug>      # -> KEYS-OK       each declared key moves the run (passes at once without keyboard)
+npm run smoke:hud -- games/<slug>       # -> HUD-OK        99,999 fits a phone, Enter plays again, the cue's size
 npm run smoke:perf -- games/<slug>      # -> PERF-OK       first frame, frame time, draw calls, heap on a throttled phone
 npm run typecheck -- games/<slug>       # -> TYPECHECK-OK  strict TypeScript
 ```
@@ -254,7 +283,8 @@ Fill `publish.config.json`: `name`, `tagline`, `description`, `tags`,
 ### 8. Done, then submit
 
 Done means all of: `npm run ladder` prints `LADDER-OK`; the game boots into
-play with no gate and no instruction text; you have looked at portrait
+play with no gate and no instruction text, and with `?bp_first=1&bp_cue=1`
+its first-play cue points at the first action; you have looked at portrait
 screenshots (390 x 780) of the intro, two mid-run moments and the end card
 and fixed what looked wrong; the icon exists; `publish.config.json` and
 `CREDITS.md` are complete.
@@ -323,11 +353,20 @@ Breaking any of these ships a broken game or a rejected one.
   clip.
 - Pointer events only, `touch-action: none` kept, no `100vh`, canvas scaled to
   the viewport with `devicePixelRatio` capped at 2.
-- No instruction text in the UI ("tap to", "swipe to", "hold to", "drag to",
-  "how to play"). No title screen, no Play or Start button, no splash, no
-  "created by" card, no picker before the first run: restart lives on the end
-  card, a picker behind a small settings control or after game over. No emoji
-  in UI text unless asked.
+- No title screen or instruction text in the UI ("tap to", "swipe to", "hold
+  to", "drag to", "how to play"), no Play or Start button, no splash, no
+  "created by" card, no loading screen of the game's own, no picker before the
+  first run: restart lives on the end card, a picker behind a small settings
+  control or after game over, in the kit's `Panel`. A game with more than one
+  control teaches its first action with one kit first-play cue (`FirstPlayCue`
+  with a `CUES` preset: a gesture and at most three words, shown only on a
+  player's first play, gone after `lifecycle.success()`) and in-play cues (a
+  `lit` control, a `Callout` word at the moment it matters). The kit's own
+  loading mark is allowed. No emoji in UI text unless asked.
+- Run on the lifecycle: `lifecycle.need()` the hero, `firstFrame()` after the
+  first draw, step and take input only while `running()`, forgive while
+  `safe()`, report `input()` and `success()`. A first run never ends before the
+  first input or 12 seconds.
 - Do not edit platform-owned files or `template/`.
 - Import only packages the kit's root `package.json` declares; the hosted
   build has exactly those and nothing else. Every addition grows every
@@ -341,7 +380,9 @@ Breaking any of these ships a broken game or a rejected one.
 | First frame | within 5 s on a phone stand-in (four times CPU throttling) | `npm run smoke:perf`, the hosted check |
 | Frame rate | 60 fps on a mid-range iPhone; the 95th percentile frame at or under 33 ms on the stand-in; one canvas; no per-frame allocations | `npm run smoke:perf`, the hosted check, reviewers on a phone |
 | 3D scene | at most 60 draw calls and 300k triangles with the character loaded | `npm run smoke:perf` through `__bpTest.perf()`, the hosted check |
-| Idle | an untouched run is still playing at 12 s | `npm run smoke:idle` |
+| Ready | the hero and the first screen loaded within 8 s of the first frame (then the fallback), 12 s after navigation at the latest | the lifecycle; `npm run smoke:idle` |
+| Idle | an untouched first run is still playing 12 s after Ready | `npm run smoke:idle` |
+| HUD | a 99,999 score overlaps nothing on a 390 px phone; the first-play cue under 15% of the screen, out of the HUD rows | `npm run smoke:hud` |
 | Haptics | at most 400 `bp_haptic` messages in one run | reviewers |
 | Initial download | at most 20 MB on phones | `npm run check`, the hosted check |
 | Time to gameplay | at most 20 s, target 10 s | reviewers |
@@ -352,7 +393,9 @@ Breaking any of these ships a broken game or a rejected one.
 - [ ] `npm run ladder -- games/<slug>` prints `LADDER-OK`
 - [ ] `dist/beyondplay.json` has no `emitError`
 - [ ] `challenge.submit()` runs once per run; restart works from the in-page button and from `bp_play_again`
-- [ ] Boots into play; `bp_ready` fires once after the first draw; no how-to text; idle survives 12 s
+- [ ] Boots into play on the lifecycle (`need`, `firstFrame`, `running`, `safe`, `input`, `success`); `bp_ready` comes from the kit at Ready; no how-to text; idle survives 12 s
+- [ ] One `FirstPlayCue` on the first action (a `CUES` preset), checked with `?bp_first=1&bp_cue=1`; `lifecycle.success()` on the first thing that went right
+- [ ] The end card is the kit's, with a `reason` when the run can be lost; the test hook has `setScore` and `endRun` (`registerTestHook`); `npm run smoke:hud` prints `HUD-OK`
 - [ ] Portrait screenshots inspected; text readable at phone size; canvas fills the viewport
 - [ ] If the game declares `any`: screenshots at 1280 x 720 inspected too
 - [ ] The score, timer, lives, buttons and the end card come from the HUD kit (`src/beyondplay-hud.tsx`, contract section 5b); status on top, controls at the bottom, the middle empty
