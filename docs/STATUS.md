@@ -2,6 +2,15 @@
 
 What changed in the kit, newest first.
 
+## 23 December 2026: never a placeholder where the hero belongs
+
+- The template and the six starters no longer draw a capsule while the player's avatar loads. The hero's place stays
+  empty until the avatar is in; play already waits for it (`lifecycle.need`), and a late or failed load still gets the
+  kit's neutral figure (`fallbackAvatar()`). Players read the capsule as a broken game.
+- The skill, the contract, the mobile rules, the submit list and the fix line of `GAME_HERO_NOT_AVATAR` say the same.
+  Codes, tiers and what the checks flag are unchanged, and so are the kit files (`BP_KIT_VERSION` stays 6).
+- Published games need nothing: the platform keeps a game's own cover up, its clock still, until the avatar is in.
+
 ## 13 December 2026: a named character keeps the avatar recognisable
 
 - A character the creator names (a ninja, a cat, a knight, a robot) is the player's avatar in that role, with a

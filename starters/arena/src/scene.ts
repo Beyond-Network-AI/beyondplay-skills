@@ -2,7 +2,7 @@
 // draws it; it never decides gameplay. The hero is the player, as their own
 // avatar (src/beyondplay-avatar.ts: the look they chose in the app, a Beyonder,
 // an ape, a bull, a bear or their own COBI bull), loaded from the platform's
-// asset host after the first frame (a stand-in runs until it arrives) and
+// asset host after the first frame (play waits for it, and no placeholder is drawn) and
 // animated through the platform Animator with the moves every avatar shares:
 // idle, run, jump (the dash hop), fall (a hit) and victory or cheer at the end.
 // The look never changes the run: the engine's body is the same for every avatar.
@@ -234,7 +234,6 @@ export class ArenaScene {
   private readonly scene = new THREE.Scene();
   private readonly camera = new THREE.PerspectiveCamera(40, 1, 0.5, 160);
   private readonly player = new THREE.Group();
-  private readonly standIn: THREE.Mesh;
   private readonly shadow: THREE.Mesh;
   private readonly floor: THREE.Mesh;
   private readonly floorRanges: Array<[number, number]>;
@@ -336,9 +335,7 @@ export class ArenaScene {
     this.glows.renderOrder = this.rings.renderOrder = 1;
     this.scene.add(this.glows, this.rings, this.sparkMesh);
 
-    // The stand-in runs until the avatar arrives, so the first frame never waits for the network.
-    this.standIn = new THREE.Mesh(new THREE.CapsuleGeometry(0.34, 0.9, 6, 12).translate(0, 0.79, 0), new THREE.MeshStandardMaterial({ color: COLORS.player, roughness: 0.4, emissive: 0x0b4a44 }));
-    this.player.add(this.standIn);
+    // The hero's place stays empty until the avatar is in: never a placeholder shape. Play waits for it (lifecycle.need).
     this.shadow = new THREE.Mesh(new THREE.CircleGeometry(0.55, 20).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.45, depthWrite: false }));
     this.shadow.position.y = 0.015;
     this.player.scale.setScalar(HERO);
@@ -354,8 +351,8 @@ export class ArenaScene {
     this.camera.updateProjectionMatrix();
   }
 
-  /** The kit's neutral figure in place of the stand-in, when the player's avatar is late (the lifecycle's loading
-   *  timeout) or cannot load. It takes no ticket of its own, so the player's look still replaces it when it arrives. */
+  /** The kit's neutral figure, when the player's avatar is late (the lifecycle's loading timeout) or cannot load. It
+   *  takes no ticket of its own, so the player's look still replaces it when it arrives. */
   showFallback(): void {
     if (this.me || this.disposed) return;
     void this.show(fallbackAvatar(), 0);
@@ -369,7 +366,7 @@ export class ArenaScene {
     return { x: r.left + ((v.x + 1) / 2) * r.width, y: r.top + ((1 - v.y) / 2) * r.height };
   }
 
-  /** Load the player's avatar and its moves. Safe to fail: the stand-in keeps playing. */
+  /** Load the player's avatar and its moves. Safe to fail: the neutral figure plays. */
   async loadCharacter(): Promise<void> {
     // They saved another look and came back to the running game: swap it in. A look takes its ticket when it is
     // asked for, so a slow first load that finishes late never replaces a newer look.
@@ -406,7 +403,6 @@ export class ArenaScene {
     // Swap in one step: nothing renders between taking the old look off and putting the new one on.
     const old = this.me;
     this.anim?.dispose();
-    this.player.remove(this.standIn);
     if (old) this.player.remove(old.character.root);
     next.character.root.traverse((o) => { o.frustumCulled = false; });
     this.player.add(next.character.root);
@@ -608,9 +604,6 @@ export class ArenaScene {
         if (state === 'run') this.anim.setSpeed('run', Math.max(0.7, Math.min(1.35, speed / 4.4)));
       }
       this.anim.update(dt);
-    } else {
-      this.standIn.scale.y = g.dashT > 0 ? 0.85 : 1;
-      this.standIn.rotation.x = Math.min(0.3, speed * 0.05);
     }
 
     // ── Pulses and sparks ──

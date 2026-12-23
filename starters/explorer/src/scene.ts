@@ -4,8 +4,8 @@
 //
 // The hero is the player, as their own avatar (src/beyondplay-avatar.ts: the
 // look they chose in the app, a Beyonder, an ape, a bull, a bear or their own
-// COBI bull), loaded from the platform's asset host after the first frame (a
-// stand-in runs until it arrives) and animated through the platform Animator
+// COBI bull), loaded from the platform's asset host after the first frame
+// (play waits for it, and no placeholder is drawn) and animated through the platform Animator
 // with its own moves by their shared names: idle, walk and run (picked and
 // paced by speed), jump, land, a wave when left alone, and a cheer or a
 // victory dance at the end. The look never changes the run: the engine's
@@ -296,7 +296,6 @@ export class ParkScene {
   private readonly scene = new THREE.Scene();
   private readonly camera = new THREE.PerspectiveCamera(60, 1, 0.1, 220);
   private readonly hero = new THREE.Group();
-  private readonly standIn: THREE.Group;
   private readonly shadow: THREE.Mesh;
   private readonly coins: THREE.InstancedMesh;
   private readonly stars: THREE.InstancedMesh;
@@ -381,12 +380,7 @@ export class ParkScene {
     this.ring.visible = false;
     this.scene.add(this.coins, this.stars, this.bonusStar, this.beam, this.ring);
 
-    // The stand-in runs until the avatar arrives, so the first frame never waits for the network.
-    this.standIn = new THREE.Group();
-    const suit = new THREE.MeshStandardMaterial({ color: 0xf2b134, roughness: 0.5, emissive: 0x3a2200 });
-    this.standIn.add(new THREE.Mesh(new THREE.CapsuleGeometry(0.38, 0.95, 6, 12).translate(0, 0.86, 0), suit));
-    this.standIn.add(new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.16, 0.2).translate(0, 1.42, 0.3), new THREE.MeshBasicMaterial({ color: COLORS.cyan })));
-    this.hero.add(this.standIn);
+    // The hero's place stays empty until the avatar is in: never a placeholder shape. Play waits for it (lifecycle.need).
     this.shadow = new THREE.Mesh(
       new THREE.PlaneGeometry(1.5, 1.5).rotateX(-Math.PI / 2),
       new THREE.MeshBasicMaterial({ map: glowMap, color: 0x000000, transparent: true, opacity: 0.6, depthWrite: false }),
@@ -581,8 +575,8 @@ export class ParkScene {
     this.glow.setScale((height * dpr) / (2 * Math.tan((this.rig.fov * Math.PI) / 360)));
   }
 
-  /** The kit's neutral figure in place of the stand-in, when the player's avatar is late (the lifecycle's loading
-   *  timeout) or cannot load. It takes no ticket of its own, so the player's look still replaces it when it arrives. */
+  /** The kit's neutral figure, when the player's avatar is late (the lifecycle's loading timeout) or cannot load. It
+   *  takes no ticket of its own, so the player's look still replaces it when it arrives. */
   showFallback(): void {
     if (this.me || this.disposed) return;
     void this.show(fallbackAvatar(), 0);
@@ -596,7 +590,7 @@ export class ParkScene {
     return { x: r.left + ((v.x + 1) / 2) * r.width, y: r.top + ((1 - v.y) / 2) * r.height };
   }
 
-  /** Load the player's avatar and its moves. Safe to fail: the stand-in keeps running. */
+  /** Load the player's avatar and its moves. Safe to fail: the neutral figure runs. */
   async loadCharacter(): Promise<void> {
     // They saved another look and came back to the running game: swap it in. A look takes its ticket when it is
     // asked for, so a slow first load that finishes late never replaces a newer look.
@@ -636,7 +630,6 @@ export class ParkScene {
     // Swap in one step: nothing renders between taking the old look off and putting the new one on.
     const old = this.me;
     this.anim?.dispose();
-    this.hero.remove(this.standIn);
     if (old) this.hero.remove(old.character.root);
     this.hero.add(next.character.root);
     this.anim = anim;
@@ -738,11 +731,6 @@ export class ParkScene {
     this.yaw += wrap(want - this.yaw) * Math.min(1, dt * 18);
     this.hero.position.set(g.x, g.y, g.z);
     this.hero.rotation.y = this.yaw;
-    if (!this.anim) {
-      // The stand-in squashes and stretches a little, so it reads alive.
-      const s = g.grounded ? 1 + Math.sin(t * 12) * 0.03 * Math.min(1, g.speed / 3) : 1.08;
-      this.standIn.scale.set(1 / Math.sqrt(s), s, 1 / Math.sqrt(s));
-    }
     const lift = g.y - g.floor;
     this.shadow.position.set(g.x, g.floor + 0.03, g.z);
     this.shadow.scale.setScalar(Math.max(0.45, 1 - lift * 0.22));

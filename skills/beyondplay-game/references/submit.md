@@ -138,7 +138,8 @@ Human rejections seen so far:
   screen of the game's own, or an idle card that dies before 12 s. (The kit's
   first-play cue and its loading mark are not these.)
 - A run that scores or ticks while the hero is still loading (the lifecycle's
-  `running()` not used), a stand-in capsule after Ready, a panel that cannot
+  `running()` not used), a capsule or other placeholder shape where the hero
+  belongs, at any moment, a panel that cannot
   scroll or close.
 - Art that does not match the game, or does not hold together as one style.
 - Third-party brands, characters or IP without an agreement; a missing fan

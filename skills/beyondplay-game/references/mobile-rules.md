@@ -126,8 +126,8 @@ already playing.
   preloads, and the platform cross-fades its poster on `bp_ready`.
 - A slow avatar never blocks play: at the loading timeout the hero shows the
   kit's neutral figure (`fallbackAvatar()`, `showFallback()` in the starters'
-  scenes) and the player's own swaps in when it arrives. No run is played with
-  a grey capsule.
+  scenes) and the player's own swaps in when it arrives. Until then the
+  hero's place is empty: no capsule or other placeholder shape is ever drawn.
 - Feed smokes expect the running HUD within about 4 to 5 s of a plain load on
   a device with a GPU.
 

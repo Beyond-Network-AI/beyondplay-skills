@@ -496,7 +496,8 @@ anim.setSpeed('run', speed / 8.5); anim.update(dt); // every frame, on the rende
   slide, attack), a reaction to being hit, an end for losing and one for winning.
 - The packs are loaded from the asset host at run time, after the first frame, and are never
   copied into the game: `runner` (idle-neutral, run, run-jump, run-slide, hit-react, knockout,
-  victory; 479 KB). Draw a stand-in until the character arrives; never hold the first frame for it.
+  victory; 479 KB). Never hold the first frame for them, and never draw a placeholder shape in a
+  character's place: leave it out until it is in, and declare the hero with `lifecycle.need`.
 
 ### The hero: the player's own avatar
 
@@ -509,11 +510,12 @@ same way.
 - Declare every avatar kit, so the player shows as whatever they chose: `uses: ['player.avatar:beyonder',
   'player.avatar:ape', 'player.avatar:bull', 'player.avatar:bear']` on `defineSoloGame`. Without it the
   platform answers nothing and every player gets the pink Beyonder.
-- `loadPlayerAvatar()` (`src/beyondplay-avatar.ts`), after the first frame: draw a stand-in
-  until it arrives and declare it with `lifecycle.need('avatar', scene.loadCharacter(), () =>
-  scene.showFallback())`. Play waits for it up to the loading timeout; a load still going then, or
-  one that fails, shows the kit's neutral figure (`fallbackAvatar()`), never the stand-in, and the
-  player's own swaps in when it arrives. Never draw your own loading screen for it. A look the
+- `loadPlayerAvatar()` (`src/beyondplay-avatar.ts`), after the first frame, declared with
+  `lifecycle.need('avatar', scene.loadCharacter(), () => scene.showFallback())`. Its place stays
+  empty until it is in: never a capsule, a box or any other placeholder shape, which every player
+  reads as a broken character. Play waits for it up to the loading timeout, and the platform keeps
+  the game's cover up meanwhile; a load still going then, or one that fails, shows the kit's
+  neutral figure (`fallbackAvatar()`), and the player's own swaps in when it arrives. Never draw your own loading screen for it. A look the
   player saves while the game runs arrives through `onAvatarChange` (`src/beyondplay-platform.ts`):
   load it with `loadAvatar` and give every look a ticket when it is asked for, so a slow load that
   finishes after a newer one is dropped. Swap in one step, and release a look (`kitAvatar?.release()`)
@@ -529,7 +531,7 @@ same way.
 let asked = 0, shown = 0;
 const show = (next: LoadedAvatar, ticket: number) => {
   if (ticket < shown) { next.kitAvatar?.release(); return; }   // an older look that finished late
-  // take the stand-in or the old look off, put next.character.root on, release the old look
+  // take the old look off, put next.character.root on, release the old look
   shown = ticket;
 };
 onAvatarChange((avatar) => {
@@ -538,7 +540,7 @@ onAvatarChange((avatar) => {
   void loadAvatar(avatar).then((next) => show(next, ticket)).catch(() => {});
 });
 const ticket = ++asked;
-loadPlayerAvatar().then((me) => show(me, ticket)).catch(() => {}); // the stand-in stays
+loadPlayerAvatar().then((me) => show(me, ticket)).catch(() => show(fallbackAvatar(), 0)); // never a placeholder shape
 ```
 
 - A character the creator names (a ninja, a cat, a knight, a robot) is not a mascot: the player's
@@ -592,7 +594,7 @@ loadPlayerAvatar().then((me) => show(me, ticket)).catch(() => {}); // the stand-
   carries) and `loaded`, the look they chose; in a duel, `await loadOpponentAvatar()` is the opponent's,
   once both players accepted it. Both are empty or null in a bot match, signed out, outside a published
   game and when the host does not answer in time, and a look that fails to load is left out: draw a
-  stand-in for any seat not listed, and bots always. Shown whole, each costs what the hero does, so pass
+  library character for any seat not listed, and bots always, never a placeholder shape. Shown whole, each costs what the hero does, so pass
   `crowd: true` for everyone but the hero: each other player is then its one-draw crowd copy
   (`src/crowd-copy.ts`), every part merged into one mesh with one material on the same bones, so it costs
   ONE draw call (instead of 2 to 12) with the same triangles, colours, shine and glow, the same root, bones,
