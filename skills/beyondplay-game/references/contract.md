@@ -594,7 +594,7 @@ loadPlayerAvatar().then((me) => show(me, ticket)).catch(() => show(fallbackAvata
   carries) and `loaded`, the look they chose; in a duel, `await loadOpponentAvatar()` is the opponent's,
   once both players accepted it. Both are empty or null in a bot match, signed out, outside a published
   game and when the host does not answer in time, and a look that fails to load is left out: draw a
-  stand-in for any seat not listed, and bots always. Shown whole, each costs what the hero does, so pass
+  library character for any seat not listed, and bots always, never a placeholder shape. Shown whole, each costs what the hero does, so pass
   `crowd: true` for everyone but the hero: each other player is then its one-draw crowd copy
   (`src/crowd-copy.ts`), every part merged into one mesh with one material on the same bones, so it costs
   ONE draw call (instead of 2 to 12) with the same triangles, colours, shine and glow, the same root, bones,
