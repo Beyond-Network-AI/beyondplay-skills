@@ -2,8 +2,8 @@
 // and draws it; it never decides gameplay. The dancer is the player, as their
 // own avatar (src/beyondplay-avatar.ts: the look they chose in the app, a
 // Beyonder, an ape, a bull, a bear or their own COBI bull), loaded from the
-// platform's asset host after the first frame (a stand-in grooves until it
-// arrives) and animated through the platform Animator with the kit's dances:
+// platform's asset host after the first frame (play waits for it, and no
+// placeholder is drawn) and animated through the platform Animator with the kit's dances:
 // hip-hop while a combo holds, samba from ten, the slide from twenty, YMCA
 // from thirty, a backflip every fifty, a stumble on a miss, victory at the end.
 // The look never changes the run: the engine's notes and windows are the same
@@ -232,7 +232,6 @@ export class DanceScene {
   private readonly scene = new THREE.Scene();
   private readonly camera = new THREE.PerspectiveCamera(50, 1, 0.1, 120);
   private readonly dancer = new THREE.Group();
-  private readonly standIn: THREE.Mesh;
   private readonly notes: THREE.InstancedMesh;
   private readonly halos: THREE.InstancedMesh;
   private readonly links: THREE.InstancedMesh;
@@ -388,9 +387,7 @@ export class DanceScene {
     this.halos.renderOrder = 6; this.links.renderOrder = 7; this.notes.renderOrder = 8; this.rings.renderOrder = 9; this.sparks.renderOrder = 9;
     this.scene.add(this.links, this.halos, this.notes, this.rings, this.sparks, this.word);
 
-    // The stand-in grooves until the avatar arrives, so the first frame never waits for the network.
-    this.standIn = new THREE.Mesh(new THREE.CapsuleGeometry(0.4, 0.95, 6, 14).translate(0, 0.88, 0), new THREE.MeshStandardMaterial({ color: 0xff7ae6, roughness: 0.35, emissive: 0x5a1050, emissiveIntensity: 0.6 }));
-    this.dancer.add(this.standIn);
+    // The dancer's place stays empty until the avatar is in: never a placeholder shape. Play waits for it (lifecycle.need).
     this.dancer.position.set(0, STAGE_H, DANCER_Z);
     this.dancer.scale.setScalar(STAR);
     const shadow = new THREE.Mesh(new THREE.CircleGeometry(0.75, 24).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.45, depthWrite: false }));
@@ -459,8 +456,8 @@ export class DanceScene {
     return best;
   }
 
-  /** The kit's neutral figure in place of the stand-in, when the player's avatar is late (the lifecycle's loading
-   *  timeout) or cannot load. It takes no ticket of its own, so the player's look still replaces it when it arrives. */
+  /** The kit's neutral figure, when the player's avatar is late (the lifecycle's loading timeout) or cannot load. It
+   *  takes no ticket of its own, so the player's look still replaces it when it arrives. */
   showFallback(): void {
     if (this.me || this.disposed) return;
     void this.show(fallbackAvatar(), 0);
@@ -479,7 +476,7 @@ export class DanceScene {
     return { x: r.left + ((v.x + 1) / 2) * r.width, y: r.top + ((1 - v.y) / 2) * r.height };
   }
 
-  /** Load the player's avatar and its dances. Safe to fail: the stand-in keeps dancing. */
+  /** Load the player's avatar and its dances. Safe to fail: the neutral figure dances. */
   async loadCharacter(): Promise<void> {
     // They saved another look and came back to the running game: swap it in. A look takes its ticket when it is
     // asked for, so a slow first load that finishes late never replaces a newer look.
@@ -531,7 +528,6 @@ export class DanceScene {
     // Swap in one step: nothing renders between taking the old look off and putting the new one on.
     const old = this.me;
     this.anim?.dispose();
-    this.dancer.remove(this.standIn);
     if (old) this.dancer.remove(old.character.root);
     this.dancer.add(next.character.root);
     this.anim = anim;
@@ -786,10 +782,6 @@ export class DanceScene {
       if (!busy && this.anim.state !== want && (crossed || this.ended || want === 'idle')) this.anim.play(want);
       this.anim.update(dt);
       this.dancer.position.y = STAGE_H;
-    } else {
-      // the stand-in bobs on the beat
-      this.dancer.position.y = STAGE_H + (started ? Math.abs(Math.sin(beat * Math.PI)) * 0.12 : 0);
-      this.standIn.rotation.z = started ? Math.sin(beat * Math.PI) * 0.12 : 0;
     }
 
     // ── the camera: a punch on the beat as the club heats up, a shake on a miss ──

@@ -2,7 +2,7 @@
 // draws it; it never decides gameplay. The runner is the player, as their own
 // avatar (src/beyondplay-avatar.ts: the look they chose in the app, a Beyonder,
 // an ape, a bull, a bear or their own COBI bull), loaded from the platform's
-// asset host after the first frame (a stand-in runs until it arrives) and
+// asset host after the first frame (play waits for it, and no placeholder is drawn) and
 // animated through the platform Animator: the runner's sprint, jump, slide,
 // hit and knockout, made for the bull, fitted to its body. The look never
 // changes the run: the engine's lanes and boxes are the same for every avatar.
@@ -117,7 +117,6 @@ export class RunnerScene {
   private readonly camera = this.rig.camera;
   private snapCamera = true; // the first frame and a new run: the camera starts in place
   private readonly runner = new THREE.Group();
-  private readonly standIn: THREE.Mesh;
   private readonly shadow: THREE.Mesh;
   private readonly road: THREE.Mesh;
   private readonly roadMap = roadTexture();
@@ -175,9 +174,7 @@ export class RunnerScene {
     crate.color.set(0xffffff); crate.map = stripeTexture(); crate.emissive.set(0x000000);
     this.scene.add(this.walls, this.lows, this.highs, this.coins, this.towers);
 
-    // The stand-in runs until the avatar arrives, so the first frame never waits for the network.
-    this.standIn = new THREE.Mesh(new THREE.CapsuleGeometry(0.42, 0.9, 6, 12).translate(0, 0.87, 0), new THREE.MeshStandardMaterial({ color: 0xf2b134, roughness: 0.5 }));
-    this.runner.add(this.standIn);
+    // The runner's place stays empty until the avatar is in: never a placeholder shape. Play waits for it (lifecycle.need).
     this.shadow = new THREE.Mesh(new THREE.CircleGeometry(0.62, 20).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.35, depthWrite: false }));
     this.shadow.position.y = 0.02;
     this.scene.add(this.runner, this.shadow);
@@ -190,8 +187,8 @@ export class RunnerScene {
     this.rig.resize(width, height); // the framing fits the screen's shape: the lanes on a tall phone, the road on a wide one
   }
 
-  /** The kit's neutral figure in place of the stand-in, when the player's avatar is late (the lifecycle's loading
-   *  timeout) or cannot load. It takes no ticket of its own, so the player's look still replaces it when it arrives. */
+  /** The kit's neutral figure, when the player's avatar is late (the lifecycle's loading timeout) or cannot load. It
+   *  takes no ticket of its own, so the player's look still replaces it when it arrives. */
   showFallback(): void {
     if (this.me || this.disposed) return;
     void this.show(fallbackAvatar(), 0);
@@ -210,7 +207,7 @@ export class RunnerScene {
     return { x: r.left + ((v.x + 1) / 2) * r.width, y: r.top + ((1 - v.y) / 2) * r.height };
   }
 
-  /** Load the player's avatar and its moves. Safe to fail: the stand-in keeps running. */
+  /** Load the player's avatar and its moves. Safe to fail: the neutral figure runs. */
   async loadCharacter(): Promise<void> {
     // They saved another look and came back to the running game: swap it in. A look takes its ticket when it is
     // asked for, so a slow first load that finishes late never replaces a newer look.
@@ -255,7 +252,6 @@ export class RunnerScene {
     // Swap in one step: nothing renders between taking the old look off and putting the new one on.
     const old = this.me;
     this.anim?.dispose();
-    this.runner.remove(this.standIn);
     if (old) this.runner.remove(old.character.root);
     this.runner.add(next.character.root);
     this.anim = anim;
@@ -292,7 +288,6 @@ export class RunnerScene {
     this.shadow.scale.setScalar(Math.max(0.4, 1 - g.y * 0.35));
     if (this.blink > 0) this.blink = Math.max(0, this.blink - dt);
     this.runner.visible = this.blink <= 0 || Math.floor(this.blink * 12) % 2 === 0;
-    if (!this.anim) this.standIn.scale.y = g.sliding > 0 ? 0.5 : 1;
 
     this.road.position.set(0, 0, g.z + (AHEAD - BEHIND) / 2);
     this.roadMap.offset.y = -(this.road.position.z / DASH) % 1;

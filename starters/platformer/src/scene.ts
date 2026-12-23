@@ -2,8 +2,8 @@
 // and draws it; it never decides gameplay. The climber is the player, as their
 // own avatar (src/beyondplay-avatar.ts: the look they chose in the app, a
 // Beyonder, an ape, a bull, a bear or their own COBI bull), loaded from the
-// platform's asset host after the first frame (a stand-in climbs until it
-// arrives) and animated through the platform Animator with the avatar's own
+// platform's asset host after the first frame (play waits for it, and no
+// placeholder is drawn) and animated through the platform Animator with the avatar's own
 // moves: idle, run, jump, fall, land, and victory (or cheer) at the end. The
 // look never changes the climb: the engine's hitbox is the same for every avatar.
 //
@@ -225,7 +225,6 @@ export class ClimbScene {
   private readonly camera = new THREE.PerspectiveCamera(64, 1, 0.1, 400);
   private readonly hero = new THREE.Group();     // where the climber is
   private readonly body = new THREE.Group();     // its yaw and squash
-  private readonly standIn: THREE.Mesh;
   private readonly shadow: THREE.Mesh;
   private readonly islands: THREE.InstancedMesh;
   private readonly faces: THREE.InstancedMesh;
@@ -344,9 +343,7 @@ export class ClimbScene {
     this.glow.frustumCulled = false;
     this.glow.renderOrder = 4;
 
-    // The stand-in climbs until the avatar arrives, so the first frame never waits for the network.
-    this.standIn = new THREE.Mesh(new THREE.CapsuleGeometry(0.36, 1.0, 6, 12).translate(0, 0.86, 0), new THREE.MeshStandardMaterial({ color: 0xff6fd0, emissive: 0x5a1050, roughness: 0.45 }));
-    this.body.add(this.standIn);
+    // The climber's place stays empty until the avatar is in: never a placeholder shape. Play waits for it (lifecycle.need).
     this.hero.add(this.body);
     this.shadow = new THREE.Mesh(new THREE.CircleGeometry(0.6, 20).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: shadowTexture(), transparent: true, depthWrite: false }));
     this.shadow.renderOrder = 1;
@@ -368,8 +365,8 @@ export class ClimbScene {
   /** Which way the camera looks across the ground (radians, 0 along +Z): the shell turns the stick by it. */
   cameraYaw(): number { return this.yaw; }
 
-  /** The kit's neutral figure in place of the stand-in, when the player's avatar is late (the lifecycle's loading
-   *  timeout) or cannot load. It takes no ticket of its own, so the player's look still replaces it when it arrives. */
+  /** The kit's neutral figure, when the player's avatar is late (the lifecycle's loading timeout) or cannot load. It
+   *  takes no ticket of its own, so the player's look still replaces it when it arrives. */
   showFallback(): void {
     if (this.me || this.disposed) return;
     void this.show(fallbackAvatar(), 0);
@@ -383,7 +380,7 @@ export class ClimbScene {
     return { x: r.left + ((v.x + 1) / 2) * r.width, y: r.top + ((1 - v.y) / 2) * r.height };
   }
 
-  /** Load the player's avatar and its moves. Safe to fail: the stand-in keeps climbing. */
+  /** Load the player's avatar and its moves. Safe to fail: the neutral figure climbs. */
   async loadCharacter(): Promise<void> {
     // They saved another look and came back to the running game: swap it in. A look takes its ticket when it is
     // asked for, so a slow first load that finishes late never replaces a newer look.
@@ -426,7 +423,6 @@ export class ClimbScene {
     // Swap in one step: nothing renders between taking the old look off and putting the new one on.
     const old = this.me;
     this.anim?.dispose();
-    this.body.remove(this.standIn);
     if (old) this.body.remove(old.character.root);
     this.body.add(next.character.root);
     this.anim = anim;
@@ -590,7 +586,6 @@ export class ClimbScene {
     this.body.scale.set(1 - sq * 0.6, 1 + sq, 1 - sq * 0.6);
     if (g.grounded) this.airT = 0; else this.airT += dt;
     if (this.landT > 0) this.landT -= dt;
-    if (!this.anim) this.standIn.rotation.x = g.grounded ? 0 : THREE.MathUtils.clamp(-g.vy * 0.03, -0.3, 0.3);
 
     if (this.anim) {
       let want: string;
