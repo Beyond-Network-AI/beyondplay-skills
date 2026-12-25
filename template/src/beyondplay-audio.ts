@@ -6,8 +6,8 @@
 //   startMusic('/assets/library/music-core/loop/arcade-level-1.ogg'); // starts on the first touch
 //
 // The rules it keeps for you:
-// - Nothing sounds before the player's first touch (browsers and the feed both require it): sounds
-//   asked for earlier are dropped, and music waits for the touch.
+// - Nothing sounds before the player's first touch (browsers and the feed both require it; a finger counts when
+//   it lifts): sounds asked for earlier are dropped, and music waits for the touch.
 // - Audio loads after the first frame and never blocks play: a sound that has not loaded is skipped.
 // - The game goes quiet when the page is hidden (the feed scrolls a card away) and resumes on return.
 // - The checks run silent: under ?bp_test=1 nothing loads and nothing plays.
@@ -125,17 +125,29 @@ export function setMuted(value: boolean): void {
 }
 export function isMuted(): boolean { return muted; }
 
+// What can unlock sound. Browsers count a finger only when it lifts (pointerup, touchend), a mouse when it presses and a
+// key when it goes down. So each of them asks, until the context really runs: a resume() asked for too early only waits,
+// and the first one that counts settles it.
+const GESTURES = ['pointerdown', 'pointerup', 'touchend', 'keydown'] as const;
+const LISTEN = { passive: true, capture: true } as const;   // never blocks the game's own input
+
 function unlock(): void {
-  if (unlocked) return;
   const c = context();
   if (!c) return;
+  if (c.state === 'running') begin();   // the host allows sound already (the app): the first touch's own sound is heard too
+  else void c.resume().then(begin).catch(() => { /* still silent: the next touch asks again */ });
+}
+
+function begin(): void {
+  if (unlocked || ctx?.state !== 'running') return;
   unlocked = true;
-  void c.resume().then(() => { if (musicUrl) void beginMusic(); }).catch(() => { /* stays silent */ });
+  for (const type of GESTURES) window.removeEventListener(type, unlock, LISTEN);
+  if (document.hidden) void ctx.suspend().catch(() => {});   // the player left in the meantime: quiet until they return
+  if (musicUrl) void beginMusic();
 }
 
 if (!TEST && typeof window !== 'undefined') {
-  // The first touch unlocks audio; the listeners stay passive and never block the game's own input.
-  for (const type of ['pointerdown', 'keydown'] as const) window.addEventListener(type, unlock, { once: true, passive: true, capture: true });
+  for (const type of GESTURES) window.addEventListener(type, unlock, LISTEN);
   document.addEventListener('visibilitychange', () => {
     if (!ctx || !unlocked) return;
     if (document.hidden) void ctx.suspend().catch(() => {});
