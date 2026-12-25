@@ -346,7 +346,9 @@ Take them from the platform's asset library before making your own:
   mood, sprites, tiles, UI pieces, the bull kit, rigged characters and their moves) and `add_asset`
   gives, for one result, the file's address, where it goes in the game
   (`public/assets/library/<pack>/...`), how to use it and the exact line for `CREDITS.md`. Search
-  first; draw, generate or record only when nothing fits.
+  first; draw, generate or record only when nothing fits. On a miss, `generate_sound` and
+  `generate_music` make one for the game (paid in B-Bucks once made), and `search_moves` and
+  `add_move` a character move.
 - Small files (art, sound, music) are copied into the game. 3D (the bull kit, the characters and
   their moves) is loaded from `assets.beyondplay.xyz` at run time and never copied, so the game stays
   inside the weight limits: `add_asset` answers with the address, a loader snippet and, for a move,

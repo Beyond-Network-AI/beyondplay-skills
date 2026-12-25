@@ -14,12 +14,14 @@ review. Approval is what lists the game.
 
 ```
 npm run ladder                           LADDER-OK locally (see smoke-ladder.md)
-  -> icon rendered, CREDITS.md complete  required; publish refuses a game with no icon
+  -> CREDITS.md complete                 and an icon of your own, if you have one
   -> npm run pack                        out/<slug>.tar.gz
   -> create_project                      one project per game
   -> request_upload_url + PUT            the archive
   -> start_build, get_build              the hosted build and checks pass
-  -> set_metadata, set_icon              listing text and the icon
+  -> test_game, get_test_results         the platform plays it and shows you the screens
+  -> set_metadata                        listing text
+  -> make_pictures, choose_picture       three pictures; the creator chooses (or set_icon with your own)
   -> publish_unlisted                    playable by link, absent from the feed and store
   -> get_project                         until publish.state is "published"
   -> a human plays it live               on a phone, by the link
@@ -48,7 +50,9 @@ the agent is acting as. If it is not yours, disconnect and sign in again.
 ## Before uploading
 
 1. `npm run ladder -- games/<slug>` prints `LADDER-OK` on the current source.
-2. `assets/icon.png` exists (512 x 512). The banner (1920 x 1080) is optional.
+2. Pictures: the platform draws the icon and the picture a game does not have at its first
+   publish. To bring your own, have `assets/icon.png` (512 x 512) and `assets/banner.jpg`
+   (1920 x 1080) ready.
 3. `publish.config.json` complete: `slug`, `name`, `tagline`, `description`
    (with the fan disclaimer where required), up to four `tags`, `ageRating`,
    `visibility: "unlisted"`.
@@ -87,14 +91,22 @@ the agent is acting as. If it is not yours, disconnect and sign in again.
    fixes: fix the source, run the ladder, pack and upload again. The hosted
    check runs the build, the manifest, the bundle limits and conformance; it
    does not yet run the browser checks.
+   Then `test_game` with `what: "checks"` and, two minutes later,
+   `get_test_results`: what is broken on a phone and a desktop, with
+   screenshots. Fix it and build again.
 6. `set_metadata` with `tagline`, `description` and `tags` from
    `publish.config.json`.
-7. `request_icon_upload_url` with kind `icon`, PUT `assets/icon.png`, then
-   `set_icon` with the `uploadId`. Repeat with kind `banner` for
-   `assets/banner.jpg` if you have one.
+7. The pictures. `make_pictures` draws three of the game; `get_art` shows
+   them (a minute or two). Show the creator all three and call
+   `choose_picture` with the one they like. For your own:
+   `request_icon_upload_url` with kind `icon` (or `banner`), PUT the file,
+   then `set_icon` with the `uploadId`.
 8. `publish_unlisted` with the slug. Then `get_project` every 20 seconds
    until `publish.state` is `published` (allow up to six minutes). The game
-   is playable at `https://<slug>.beyondplay.xyz` and
+   is played first: one that throws while it loads, or shows nothing, is not
+   published, and `get_test_results` says why. Tell the creator what
+   `artProblems` says is wrong with the icon or the picture, and offer
+   `make_icon` or `change_picture`. The game is playable at `https://<slug>.beyondplay.xyz` and
    `https://app.beyondplay.xyz/game/<slug>`; the leaderboard works at once;
    the feed and the duel picker do not show it yet.
 9. Play it on a phone. Fix, rebuild, re-upload and republish as needed; the
@@ -162,6 +174,7 @@ Human rejections seen so far:
 - A scope error names the scope: disconnect and connect again to re-authorize.
 - `start_build` returns `SANDBOX_IMAGE_UNAVAILABLE`: the platform is waking its
   build image; try again in a few minutes.
-- `publish_unlisted` returns `ICON_REQUIRED` or `METADATA_REQUIRED`: steps 5
-  and 6 above.
+- `publish_unlisted` returns `METADATA_REQUIRED`: step 6 above.
+  `ICON_REQUIRED` (a game published before, with no icon): `make_icon`, or
+  `set_icon` with your own.
 - A slug is taken: pick another; slugs are not transferable.

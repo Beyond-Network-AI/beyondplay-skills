@@ -38,11 +38,18 @@ server; each asks you to sign in the first time.
 | `check_source` | The static rules over an upload, in seconds; fix every error before building. |
 | `start_build`, `get_build` | The hosted build and checks on an upload; the report lists issues with codes, tiers and fixes. |
 | `set_metadata` | Tagline, description, tags. |
-| `request_icon_upload_url`, `set_icon` | The 512 x 512 icon (and the 1920 x 1080 banner). |
+| `test_game`, `get_test_results` | The platform plays the last passed build: `checks` for what is broken on a phone and a desktop, `playtest` for what a new player makes of it (three a day). Answers with screenshots, so an agent with no browser sees the game. |
+| `get_art` | The icon, the game's picture and its poster, what is wrong with them in words for the creator, and small copies to look at. |
+| `make_pictures`, `choose_picture` | Before the first publish: three pictures of the game to choose from, free; then the creator's choice. |
+| `change_picture`, `make_icon` | Another picture (from the creator's words, beside the one there is until they choose) or another icon. A game's first five are free, then each image costs B-Bucks. |
+| `request_icon_upload_url`, `set_icon` | An icon (512 x 512), a banner (1920 x 1080) or a poster (1600 x 1200) of the creator's own. |
 | `publish_unlisted` | Publish a passed build at `https://<slug>.beyondplay.xyz`, absent from the feed. |
 | `reset_leaderboard` | Wipe a published game's scores, every board or one, for a fresh start after a balance change. Cannot be undone. |
 | `search_assets` | Search the asset library for ready, licensed parts: sprites, tiles, UI pieces, sound effects, music loops, effects, 3D character kits, rigged characters and their moves. Search here before drawing, generating or leaving a game silent. |
 | `add_asset` | For one search result: the file's address, where it goes in the game (`public/assets/library/...`), how to use it and the exact `CREDITS.md` line. Small files are copied; 3D (kits, characters, moves) is loaded from the asset host, never copied: the answer has a loader snippet and the characters a move plays on. |
+| `search_moves`, `add_move` | A character move the library lacks, from Meshy's animation library, fitted to the avatar skeleton. Free when another game made it, else B-Bucks once delivered. |
+| `generate_sound`, `generate_music` | A sound effect (0.5 to 5 s) or a music loop (15 to 90 s) made for the game, on a library miss: a download link, the `CREDITS.md` line and the lines that play it. B-Bucks, only once it is made: tell the creator the price in the tool's description and get their yes first. The same call again collects the same file, free. |
+| `use_my_bull`, `use_library_character` | A hero the creator names, in the game: their own COBI bull by its number, checked against their wallet, or a ready character. Answers `src/game-hero.ts` and how the scene loads it. |
 | `submit_for_review`, `withdraw_submission`, `get_review_status` | The review gate. Submitting runs one more hosted build over the live archive; a reviewer approves once it passes, and approval lists the game. |
 
 The archive: `npm run pack -- games/<slug>` writes `out/<slug>.tar.gz` with `src/`,
