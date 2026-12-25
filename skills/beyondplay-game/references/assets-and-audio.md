@@ -64,8 +64,8 @@ in the game's `CREDITS.md`.
 
 - Procedural first. `zzfx` (MIT, under 1 KB compressed) is already a root
   dependency; `jsfxr` is public domain. A tiny WebAudio synth in
-  `src/audio.ts`, unlocked on the first `pointerdown`, is the pattern several
-  games use.
+  `src/audio.ts` is the pattern several games use; unlock it as
+  `src/beyondplay-audio.ts` does (a finger counts when it lifts).
 - Recorded or generated SFX are a step up, not the default. Generated SFX
   (ElevenLabs, about $0.02 each) are allowed under the generator policy; keep
   raw takes out of the bundle and ship only the clips played.

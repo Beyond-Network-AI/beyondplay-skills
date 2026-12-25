@@ -160,8 +160,10 @@ already playing.
 
 ## Audio on phones
 
-- No `AudioContext` before a user gesture; unlock on the first `pointerdown`
-  (or key). Decode clips at boot, start cues on the gesture.
+- No `AudioContext` before a user gesture. A finger counts when it lifts
+  (`pointerup`, `touchend`), a mouse and a key as they go down: ask on all of
+  them until the context is `running`, never once on `pointerdown`. Decode
+  clips at boot, start cues once it runs.
 - Phones reproduce little below about 150 Hz; judge weight above that band.
 - Assets under 2 KB are inlined as `data:` URLs by the shared Vite config and
   the production CSP refuses `fetch()` of them; decode them in place.
