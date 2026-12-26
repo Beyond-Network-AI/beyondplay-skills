@@ -29,9 +29,9 @@ server; each asks you to sign in the first time.
 | Tool | What it does |
 |---|---|
 | `whoami` | The account the agent acts as, and its access. |
-| `get_contract` | The rules as data (code, tier, the platform's alternative), the budgets, the path; `since` for what changed. |
+| `get_contract` | The rules, what refuses a build and the path, as one page; `since` for what changed, `include: ["rules"]` for the full rule table and the budgets. |
 | `check_concept` | The creator's idea and intended features against the rules: a verdict per feature with the alternative, before anything is built. |
-| `get_template` | The starter game's files inline (the platform-owned shell and Tap Timing, with the player's avatar as its hero), for an agent without this kit; `files` selects a subset. |
+| `get_template` | The commands that download a starter game and set it up (the platform-owned shell and Tap Timing by default, or a genre starter), and which files are yours, for an agent without this kit; `files` returns the ones you name, `inline: true` all of them. |
 | `list_projects`, `get_project` | Your projects and one project's state (build, publish, review). |
 | `create_project` | A new project; send an `idempotencyKey` so a retry returns the same one. |
 | `request_upload_url` | A short-lived URL to PUT one tar.gz of the game source. |

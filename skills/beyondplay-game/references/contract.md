@@ -364,7 +364,7 @@ import { loadSounds, play, startMusic, setMuted } from './beyondplay-audio';
 
 // after the first frame
 loadSounds({ coin: '/assets/library/sfx-core/coin/coin-01.ogg', hit: '/assets/library/sfx-core/hit/impact-01.ogg' });
-startMusic('/assets/library/music-core/loop/arcade-level-1.ogg', { volume: 0.4 });
+startMusic('/assets/library/music-modern/loop/electro-runner.ogg', { volume: 0.4 });
 
 play('coin');            // on the event, in src/App.tsx, never in src/game.ts
 setMuted(true);          // the game's mute control
