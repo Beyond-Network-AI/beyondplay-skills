@@ -65,13 +65,15 @@ the agent is acting as. If it is not yours, disconnect and sign in again.
 
 ## The tools, in order
 
-1. `get_contract` once per session: the rules as data with their tier and the
-   platform's alternative, the limits, the path; pass `since` with a version
-   you hold to get only what changed. Then `check_concept` with the creator's
-   idea and the features you intend, and relay the verdicts before building.
-   Without this kit checked out, `get_template` returns the starter game's
-   files inline, with the platform-owned ones flagged; the kit's checks still
-   need the kit.
+1. `get_contract` once per session: the rules, what refuses a build and the
+   path, as one page; pass `since` with a version you hold to get only what
+   changed, or `include: ["rules"]` for the full rule table and the limits.
+   Then `check_concept` with the creator's idea and the features you intend,
+   and relay the verdicts before building.
+   Without this kit checked out, `get_template` returns the commands that
+   download a starter and set it up, and which files are yours; run them
+   rather than asking for the files inline. The kit's checks still need the
+   kit.
 2. `create_project` with `name` and an `idempotencyKey` (any stable string;
    a retry returns the same project). Keep the `projectId`.
 3. `request_upload_url` for the project, then PUT `out/<slug>.tar.gz` to the

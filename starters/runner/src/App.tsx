@@ -166,9 +166,9 @@ export default function App() {
           slide: '/assets/library/sfx-core/jump/sfx-jump-04.ogg',
           hit: '/assets/library/sfx-core/hit/sfx-sounds-impact10.ogg',
           lose: '/assets/library/sfx-core/lose/sfx-sounds-error10.ogg',
-          win: '/assets/library/music-core/stinger/win-jingle.ogg',
+          win: '/assets/library/music-modern/stinger/win-1.ogg',
         });
-        startMusic('/assets/library/music-core/loop/chase-level-2.ogg', { volume: 0.35 });
+        startMusic('/assets/library/music-modern/loop/electro-runner.ogg', { volume: 0.35 });
       }
       raf = requestAnimationFrame(frame);
     };
