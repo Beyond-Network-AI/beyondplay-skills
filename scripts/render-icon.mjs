@@ -1,18 +1,19 @@
-// Render a game's icon: screenshots the 512 x 512 #icon element in
+// Only for a creator who wants an icon of their own: the platform draws one from
+// the game otherwise. Screenshots the 512 x 512 #icon element in
 // games/<slug>/assets/icon-source.html to games/<slug>/assets/icon.png, the
-// file the submit step uploads with set_icon (kind "icon"). Required to publish.
+// file set_icon uploads (kind "icon"). Starts a blank canvas when there is none.
 //   npm run render-icon -- games/<slug>
-import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { artSourceStarted, startArtSource } from './art-source.mjs';
 import { resolveGame } from './kit.mjs';
 import { launch } from './smoke-driver.mjs';
 
 const { gameDir } = resolveGame(process.argv[2], { usage: 'usage: npm run render-icon -- games/<slug>' });
 const src = join(gameDir, 'assets', 'icon-source.html');
-if (!existsSync(src)) {
-  console.error(`no ${src}; create one (a 512 x 512 #icon element) first`);
-  process.exit(1);
+if (startArtSource(src, { id: 'icon', width: 512, height: 512, label: 'App icon (512 x 512)' })) {
+  console.log(artSourceStarted(src, 'icon'));
+  process.exit(0);
 }
 const browser = await launch();
 const page = await browser.newPage({ viewport: { width: 512, height: 512 } });

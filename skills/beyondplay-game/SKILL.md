@@ -128,8 +128,7 @@ npm run new-game -- <slug> "Display Name" --starter runner   # or platformer, ar
 ```
 
 The scaffold copies the template, sets `<title>`, writes
-`publish.config.json` (visibility `unlisted`), `CREDITS.md`, and
-`assets/icon-source.html` and `assets/banner-source.html`.
+`publish.config.json` (visibility `unlisted`) and `CREDITS.md`.
 
 The scaffold is a complete, playable game (Tap Timing): `src/game.ts` is the
 engine, `src/App.tsx` the shell, `src/scene.ts` the hero (the player's own
@@ -284,15 +283,15 @@ Never bend the game to fit a check; teach the driver instead.
 `references/smoke-ladder.md` says what each check asserts and how to read a
 failure.
 
-### 7. Art, credits and metadata
+### 7. Pictures, credits and metadata
 
-Draw the game's identity in `assets/icon-source.html` (512 x 512, required)
-and `assets/banner-source.html` (1920 x 1080, optional), then:
-
-```bash
-npm run render-icon -- games/<slug>        # -> assets/icon.png
-npm run render-banner -- games/<slug>      # -> assets/banner.jpg
-```
+Do not make an icon or a banner. The platform draws both from the game being
+played, free, in the look every listing shares: `make_pictures` before the first
+publish, three for the creator to choose from, or the first publish by itself.
+Art you upload is taken as the creator's own, and the platform never replaces
+it, not on a republish either. Bring art only when the creator asks for that or
+gives you theirs (`references/submit.md`, step 7). A game that is out already
+with art you made: offer the creator `change_picture`, then `make_icon`.
 
 Fill `publish.config.json`: `name`, `tagline`, `description`, `tags`,
 `ageRating`. Keep `visibility: "unlisted"`. List every asset and track in
@@ -304,13 +303,13 @@ Done means all of: `npm run ladder` prints `LADDER-OK`; the game boots into
 play with no gate and no instruction text, and with `?bp_first=1&bp_cue=1`
 its first-play cue points at the first action; you have looked at portrait
 screenshots (390 x 780) of the intro, two mid-run moments and the end card
-and fixed what looked wrong; the icon exists; `publish.config.json` and
+and fixed what looked wrong; `publish.config.json` and
 `CREDITS.md` are complete.
 
 Then `npm run pack -- games/<slug>` writes `out/<slug>.tar.gz`, and the
 creator MCP takes it from there (`references/submit.md`): upload,
 `check_source` (the static rules in seconds; fix every error before building),
-hosted build and checks, listing text and icon, publish unlisted, submit for
+hosted build and checks, listing text and pictures, publish unlisted, submit for
 review. Approval is what lists the game.
 
 ## Hard rules
@@ -427,7 +426,7 @@ Breaking any of these ships a broken game or a rejected one.
 - [ ] 3D characters and their moves come from the library (`src/beyondplay-characters.ts`, contract section 5c), loaded from the asset host; no model or clip of the library is copied into the game
 - [ ] A BeyondPlay avatar (a Beyonder in one of its colours, the ape, the platform bull or bear, each in one of its whole looks) or a holder's COBI bull with its wearables comes from `src/avatar-kit.ts` (contract section 5c), never assembled by hand; clothes go only on the body whose wardrobe holds them, and never on a Beyonder.
 - [ ] Every asset and track is owned, CC0 or commercially licensed, and named in `CREDITS.md`; audio unlocks on a gesture
-- [ ] `assets/icon.png` rendered (and `assets/banner.jpg` if you want one)
+- [ ] No icon or banner of your making: the platform draws them, unless the creator brought their own
 - [ ] `publish.config.json` complete; `visibility` is `unlisted`
 - [ ] `npm run pack` done; then the MCP path in `references/submit.md`
 

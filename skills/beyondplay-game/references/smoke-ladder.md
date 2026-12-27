@@ -71,7 +71,7 @@ bundles and evaluates `src/beyondplay.config.ts` exactly as the manifest
 emitter does and replays the conformance board check, scans the source for
 the test hook (`tick`, `state`, `reset`, gated on `bp_test`), the game-over
 call, wallet and token patterns, external hosts, mouse and
-touch handlers and `100vh`, checks `publish.config.json`, the icon and the
+touch handlers and `100vh`, checks `publish.config.json` and the
 audio credits, and when `dist/` exists checks the shell markers, the manifest
 against the declaration, the bundle limits and the initial download.
 

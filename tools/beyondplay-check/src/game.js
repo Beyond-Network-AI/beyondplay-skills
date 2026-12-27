@@ -5,7 +5,7 @@ import { checkSizeLimits, walk } from './files.js';
 import { checkBundle } from './game-bundle.js';
 import { checkConfig, checkStore } from './game-config.js';
 import { checkDisplay, normalizeDisplay } from './game-display.js';
-import { checkArt, checkAudioLicence, checkCapabilities, checkHud, checkLibraryCredits, checkPublishConfig, checkSmokeDriver, scanSource } from './game-scan.js';
+import { checkAudioLicence, checkCapabilities, checkHud, checkLibraryCredits, checkPublishConfig, checkSmokeDriver, scanSource } from './game-scan.js';
 import { checkHero } from './game-hero.js';
 import { checkTemplate, resolveTemplateDir } from './game-template.js';
 import { GAME_SOURCE } from './limits.js';
@@ -24,7 +24,6 @@ export async function checkGame(dirArg, opts = {}) {
   const manifest = opts.skipConfig ? null : await checkConfig(dir, report);
   checkStore(dir, manifest, report);
   checkPublishConfig(dir, report);
-  checkArt(dir, report);
   checkSmokeDriver(dir, report);
   scanSource(dir, files, templateOwned, report);
   checkCapabilities(files, templateOwned, manifest, report);

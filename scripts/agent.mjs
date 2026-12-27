@@ -1,8 +1,7 @@
 // Run any OpenAI-compatible model (xAI's Grok by default) as the creator's
 // agent: it reads the skill, scaffolds a game in this kit, replaces the
-// engine and the shell, runs the ladder until it passes, renders the icon,
-// packs the archive and takes it through the creator MCP to an unlisted
-// publish. The model sees the same tools a person would use: the files, the
+// engine and the shell, runs the ladder until it passes, packs the archive
+// and takes it through the creator MCP to an unlisted publish. The model sees the same tools a person would use: the files, the
 // kit's npm scripts, and the MCP.
 //
 //   XAI_API_KEY=... npm run agent -- "a one-thumb game about catching falling fruit"
@@ -43,7 +42,7 @@ const log = (line) => { appendFileSync(LOG, line + '\n'); };
 const say = (line) => { console.log(line); log(line); };
 
 // ── the kit's tools, sandboxed to this checkout ─────────────────────────────
-const ALLOWED_SCRIPTS = new Set(['new-game', 'build', 'check', 'check-build', 'smoke:render', 'smoke:seed', 'conformance', 'smoke:idle', 'smoke:keys', 'typecheck', 'ladder', 'render-icon', 'render-banner', 'pack']);
+const ALLOWED_SCRIPTS = new Set(['new-game', 'build', 'check', 'check-build', 'smoke:render', 'smoke:seed', 'conformance', 'smoke:idle', 'smoke:keys', 'typecheck', 'ladder', 'pack']);
 const SKIP_DIRS = new Set(['node_modules', '.git', 'dist', 'out']);
 const clip = (s, n = 12000) => (s.length > n ? s.slice(0, n / 2) + `\n…[${s.length - n} chars cut]…\n` + s.slice(-n / 2) : s);
 
@@ -170,11 +169,11 @@ function systemPrompt(mcpTools) {
 
 Rules for this run:
 - Start by reading skills/beyondplay-game/references/contract.md and references/mobile-rules.md, then the template's src/game.ts, src/App.tsx and smoke.driver.mjs; they are the shape to keep.
-- Scaffold with run_script new-game. Then replace src/game.ts (the deterministic engine), src/App.tsx (the React shell), src/beyondplay.config.ts (the declaration) and smoke.driver.mjs (how the checks play your game). Fill publish.config.json (name, tagline, description, four tags) and CREDITS.md. Draw the icon in assets/icon-source.html (512 x 512 canvas or HTML, no external files).
+- Scaffold with run_script new-game. Then replace src/game.ts (the deterministic engine), src/App.tsx (the React shell), src/beyondplay.config.ts (the declaration) and smoke.driver.mjs (how the checks play your game). Fill publish.config.json (name, tagline, description, four tags) and CREDITS.md. Make no icon and no banner: the platform draws both from the game at its first publish.
 - Draw everything in code on the canvas; ship no image or audio files. Procedural sound only, if any.
 - Run run_script ladder on the game folder and fix what fails until it prints LADDER-OK. Read the failing check's output; the references explain each failure. Never weaken a check or edit the platform-owned files.
-- ${OFFLINE ? 'This run is offline: after LADDER-OK run run_script render-icon and run_script pack, then finish. Skip the MCP path below.' : ''}
-- Then run_script render-icon, run_script pack, and the MCP path: whoami, create_project (with an idempotencyKey), request_upload_url, upload_file out/<slug>.tar.gz to its url with its headers, start_build, get_build every 20 seconds until passed or failed (fix and re-upload on failed), set_metadata, request_icon_upload_url (kind icon) + upload_file games/<slug>/assets/icon.png + set_icon, ${PUBLISH ? 'publish_unlisted with the slug, then get_project until publish.state is published or failed' : 'and stop before publish_unlisted (publishing is off for this run)'}. ${SUBMIT ? 'Then submit_for_review.' : 'Do not call submit_for_review; a person submits.'}
+- ${OFFLINE ? 'This run is offline: after LADDER-OK run run_script pack, then finish. Skip the MCP path below.' : ''}
+- Then run_script pack, and the MCP path: whoami, create_project (with an idempotencyKey), request_upload_url, upload_file out/<slug>.tar.gz to its url with its headers, start_build, get_build every 20 seconds until passed or failed (fix and re-upload on failed), set_metadata, ${PUBLISH ? 'publish_unlisted with the slug, then get_project until publish.state is published or failed' : 'and stop before publish_unlisted (publishing is off for this run)'}. ${SUBMIT ? 'Then submit_for_review.' : 'Do not call submit_for_review; a person submits.'}
 - Finish with the finish tool: name, slug, URL, what passed, anything a person should look at. If you are stuck after honest attempts, finish and say exactly what blocks you.
 
 The creator MCP tools (call them through the mcp tool):
