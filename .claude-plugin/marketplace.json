@@ -13,7 +13,6 @@
       "name": "beyondplay-game",
       "source": "./",
       "description": "Build, check and submit a BeyondPlay mini-game with the creator MCP.",
-      "version": "0.1.0",
       "category": "development",
       "keywords": ["beyondplay", "game", "mobile", "arcade", "mcp"]
     }
