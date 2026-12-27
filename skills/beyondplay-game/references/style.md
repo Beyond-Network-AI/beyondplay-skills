@@ -99,9 +99,9 @@ disclosure).
   both players in a duel"), and the fan disclaimer where required.
 - `tags`: four, lowercase (shipped examples: `arcade`, `sports`, `3d`,
   `reflex`, `endless`).
-- Icon and banner true to gameplay: reviewers reject thumbnails that do not
-  match the game and real photographs of people. The banner title must not
-  cover the character.
+- Icon and banner: the platform draws them. A creator's own must be true to
+  gameplay: reviewers reject thumbnails that do not match the game and real
+  photographs of people. No words on the banner.
 
 ## Open questions for the platform team
 

@@ -133,18 +133,17 @@ Rules that apply to every generated asset:
 
 ## Images, icon and banner
 
-- The icon (512 x 512, `assets/icon.png`) is required; publishing refuses a
-  game without one. The banner (1920 x 1080, `assets/banner.jpg`) is
-  optional. Their sources are plain HTML canvases in `assets/`, rendered by
-  `npm run render-icon` and `npm run render-banner`, so they live in git and
-  re-render deterministically. No external files inside them beyond a Google
-  webfont; embed pixel art as inline data URLs.
+- The platform draws the icon and the banner from the game being played, free,
+  at its first publish or before it with `make_pictures`. Do not make your own:
+  art you upload counts as the creator's and is never replaced
+  (`references/submit.md`, step 7).
+- Only for a creator who wants to bring their own: an icon is 512 x 512 and an
+  object, not a character or the game's title; a banner is 1920 x 1080, the
+  game's world and hero with no words on it (the listing writes the name beside
+  it). `npm run render-icon` and `npm run render-banner` turn an HTML canvas in
+  `assets/` into the files, and start a blank one when there is none.
 - The banner is the social preview (`og:image`, `twitter:image`) and the
-  Telegram duel card; the title must not cover the character.
-- Key art with Gemini (`gemini-3-pro-image`): always send a character
-  reference render so the art stays on-model; supported aspects include 1:1,
-  16:9 and 21:9, not 2:1; a spend cap returns 429, so fall back to in-engine
-  renders and regenerate later.
+  Telegram duel card.
 - Import sprites from `src/` so the bundler content-hashes them; fixed
   filenames under `public/` can serve stale from the edge cache for up to
   seven days.

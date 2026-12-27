@@ -48,9 +48,9 @@ fail level, so `--fail-level warning` flips it when a warning is present.
   (a changed platform-owned file, no test hook (`registerTestHook({...})` or `window.__bpTest = {...}`), a wallet
   pattern, a limit exceeded).
 - **warning**: the contract is silent or the finding needs a human eye (an external URL in a request context, drift in a template file the contract does not
-  protect, missing audio credits, a missing icon).
+  protect, missing audio credits).
 - **info**: facts worth knowing (no build present, wall-clock reads, the initial-download
-  estimate, a solo declaration, no banner).
+  estimate, a solo declaration).
 
 ## Codes
 
@@ -65,7 +65,7 @@ Game, errors: `GAME_CONFIG_MISSING`, `GAME_CONFIG_BUILD_FAILED`, `GAME_CONFIG_IN
 `GAME_BUNDLE_TOO_LARGE`, `GAME_BUNDLE_FILE_TOO_LARGE`, `GAME_INITIAL_DOWNLOAD_TOO_LARGE`.
 
 Game, warnings: `GAME_TEMPLATE_FILE_DRIFT`, `GAME_TEMPLATE_UNAVAILABLE`,
-`GAME_PUBLISH_CONFIG_MISSING`, `GAME_PUBLISH_SLUG_MISMATCH`, `GAME_ART_MISSING`,
+`GAME_PUBLISH_CONFIG_MISSING`, `GAME_PUBLISH_SLUG_MISMATCH`,
 `GAME_TEST_HOOK_UNGATED`, `GAME_SHARE_BUTTON`, `GAME_START_GATE`, `GAME_INSTRUCTION_TEXT` (the kit's
 first-play cue carries its words, `FirstPlayCue` and `CUES`, without it), `GAME_LIFECYCLE_UNUSED` (review: the
 game's own code never calls the lifecycle), `GAME_TUNABLES_INVALID` (review: a `defineTunables` entry the
@@ -75,7 +75,7 @@ preview cannot show as a slider),
 `GAME_BUNDLE_OVER_TARGET`, `GAME_AUDIO_LICENCE_MISSING`, `GAME_SMOKE_DRIVER_MISSING`.
 
 Game, info: `GAME_CONFIG_SOLO`, `GAME_EXTERNAL_URL`, `GAME_WALL_CLOCK`, `GAME_DAILY_REWARD`,
-`GAME_NO_BUILD`, `GAME_INITIAL_DOWNLOAD`, `GAME_ART_BANNER_MISSING`.
+`GAME_NO_BUILD`, `GAME_INITIAL_DOWNLOAD`.
 
 `player.items` is declared with its collection (`uses: ['player.items:cobi']`); a bare
 `player.items` is `GAME_CAPABILITY_UNDECLARED`, `player.items` or `PlayerItem` in

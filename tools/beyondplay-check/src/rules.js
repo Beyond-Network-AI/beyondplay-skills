@@ -97,7 +97,6 @@ export const RULES = [
   // ── assets and listing ───────────────────────────────────────────────────
   { code: 'GAME_LIBRARY_CREDIT_MISSING', tier: 'listing', rule: 'Every asset taken from the asset library (a file under public/assets/library/) has its line in CREDITS.md; add_asset provides the exact line.', instead: 'Add the line add_asset gave under "## Library assets" in CREDITS.md, or remove the file.' },
   { code: 'GAME_AUDIO_LICENCE_MISSING', tier: 'listing', rule: 'Every asset and track is owned, CC0 or commercially licensed, and named in CREDITS.md; the creator attests to the list on submission.' },
-  { code: 'GAME_ART_MISSING', tier: 'publish', rule: 'A 512 x 512 icon is required to publish; the banner (1920 x 1080) is optional.' },
   { code: 'GAME_THIRD_PARTY_BRAND', tier: 'review', rule: 'No third-party brands, characters or logos without a written agreement; fan games carry the agreed disclaimer.' },
   { code: 'GAME_PUBLISH_CONFIG_MISSING', tier: 'review', rule: 'publish.config.json carries the listing text.' },
   { code: 'GAME_PUBLISH_SLUG_MISMATCH', tier: 'review', rule: 'The folder name and the slug match.' },

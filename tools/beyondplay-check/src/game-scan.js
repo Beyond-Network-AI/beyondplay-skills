@@ -195,17 +195,6 @@ export function checkSmokeDriver(gameDir, report) {
   report.warning('GAME_SMOKE_DRIVER_MISSING', 'smoke.driver.mjs', 'No smoke.driver.mjs: the render and seed checks can only play an idle run, which most games never finish.', 'Copy template/smoke.driver.mjs and make play() reach game over with a score through your __bpTest verb; script() is a fixed input schedule for the seed check.', { docs: DOCS.smoke });
 }
 
-/** publish_unlisted refuses a project with no icon; the banner is optional. */
-export function checkArt(gameDir, report) {
-  const has = (names) => names.some((n) => existsSync(join(gameDir, 'assets', n)));
-  if (!has(['icon.png', 'icon.jpg', 'icon.jpeg'])) {
-    report.warning('GAME_ART_MISSING', 'assets/icon.png', 'assets/icon.png is missing; publishing refuses a game with no 512 x 512 icon (no logo on cards and share surfaces).', 'Draw it in assets/icon-source.html, then: npm run render-icon -- games/<slug>. The submit step uploads it with set_icon.', { docs: DOCS.publishing });
-  }
-  if (!has(['banner.jpg', 'banner.jpeg', 'banner.png'])) {
-    report.info('GAME_ART_BANNER_MISSING', 'assets/banner.jpg', 'No assets/banner.jpg (1920 x 1080); the game page and link previews fall back to the icon.', 'Optional: draw it in assets/banner-source.html, then: npm run render-banner -- games/<slug>.', { docs: DOCS.publishing });
-  }
-}
-
 /**
  * Audio licence note. The rule (creator terms, 2026-10-24): every track is owned, CC0
  * or commercially licensed, and named in a CREDITS.md with source and licence; the

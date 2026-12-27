@@ -1,19 +1,20 @@
-// Render a game's banner: screenshots the 1920 x 1080 #banner element in
+// Only for a creator who wants a banner of their own: the platform draws one
+// from the game otherwise. Screenshots the 1920 x 1080 #banner element in
 // games/<slug>/assets/banner-source.html to games/<slug>/assets/banner.jpg,
-// the file the submit step uploads with set_icon (kind "banner"). Optional;
-// the platform shows it on the game page and in link previews.
+// the file set_icon uploads (kind "banner"). Starts a blank canvas when there
+// is none.
 //   npm run render-banner -- games/<slug>
-import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { artSourceStarted, startArtSource } from './art-source.mjs';
 import { resolveGame } from './kit.mjs';
 import { launch } from './smoke-driver.mjs';
 
 const { gameDir } = resolveGame(process.argv[2], { usage: 'usage: npm run render-banner -- games/<slug>' });
 const src = join(gameDir, 'assets', 'banner-source.html');
-if (!existsSync(src)) {
-  console.error(`no ${src}; create one (a 1920 x 1080 #banner element) first`);
-  process.exit(1);
+if (startArtSource(src, { id: 'banner', width: 1920, height: 1080, label: 'Banner (1920 x 1080)' })) {
+  console.log(artSourceStarted(src, 'banner'));
+  process.exit(0);
 }
 const browser = await launch();
 const page = await browser.newPage({ viewport: { width: 1920, height: 1080 } });

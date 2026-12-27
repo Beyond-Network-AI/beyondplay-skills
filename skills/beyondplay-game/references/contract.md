@@ -34,7 +34,7 @@ After `npm run new-game -- <slug> "Display Name"`:
 | `tsconfig.json`, `vite.config.ts` | platform | Strict TypeScript; shared Vite settings. |
 | `publish.config.json` | game | Listing text (section 8). |
 | `CREDITS.md` | game | Every asset and track with author, source and licence. |
-| `assets/icon-source.html`, `assets/banner-source.html` | game | Canvas sources for the icon and banner. |
+| `assets/` | game | Only art the creator brings: the platform draws the icon and the banner. |
 | `src/beyondplay.config.ts` | game | The one config file. The scaffold declares a duel. |
 | `src/App.tsx` | game | Mount, HUD, overlays. The scaffold's is the Tap Timing shell, with the hero's lines marked `hero`. |
 | `src/scene.ts` | game | The hero: the player's own avatar, drawn in 3D on a see-through canvas over the 2D game (section 5c, The hero). A genre starter replaces it with its own scene; a 2D game with no hero deletes it, with the lines marked `hero` in `src/App.tsx` and the four `player.avatar` entries in the config. |

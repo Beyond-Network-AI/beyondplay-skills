@@ -2,9 +2,8 @@
 
 `npm run agent` drives any OpenAI-compatible chat model (xAI's Grok by default)
 through the whole creator path: it reads the skill, scaffolds a game in this
-kit, replaces the engine and the shell, runs the ladder until it passes,
-renders the icon, packs the archive and takes it through the creator MCP to an
-unlisted publish. The model sees the same tools a person would use: the files,
+kit, replaces the engine and the shell, runs the ladder until it passes, packs
+the archive and takes it through the creator MCP to an unlisted publish. The model sees the same tools a person would use: the files,
 the kit's npm scripts, and the MCP. It is the honest test of the skill: a model
 that never saw this platform, building a game from the written contract alone.
 
@@ -41,7 +40,7 @@ Options, all optional:
 | `--base-url <url>` | Any OpenAI-compatible chat endpoint; default `https://api.x.ai/v1` (or `XAI_BASE_URL`). |
 | `--api-key-env <VAR>` | The variable the key is read from; default `XAI_API_KEY`. |
 | `--steps <n>` | The budget of model turns; default 80. The run stops there whatever the state. |
-| `--no-publish` | Stop after the ladder, the icon and the archive; nothing goes to the platform. |
+| `--no-publish` | Stop after the ladder and the archive; nothing goes to the platform. |
 | `--offline` | No sign-in and no MCP at all: build and check only. |
 | `--submit` | Allow `submit_for_review` at the end; off by default, a person submits. |
 
@@ -55,7 +54,7 @@ play and change.
 - Read any file in the kit; write only inside `games/<slug>/`, never the
   platform-owned files.
 - Run only the kit's npm scripts (`new-game`, `ladder` and its steps,
-  `smoke:keys` among them, `render-icon`, `render-banner`, `pack`) with plain
+  `smoke:keys` among them, `pack`) with plain
   arguments; no shell.
 - Call the MCP tools, PUT files under `games/` or `out/` to the signed URLs the
   MCP hands out. `submit_for_review` only with `--submit`.

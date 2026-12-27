@@ -42,7 +42,7 @@ server; each asks you to sign in the first time.
 | `get_art` | The icon, the game's picture and its poster, what is wrong with them in words for the creator, and small copies to look at. |
 | `make_pictures`, `choose_picture` | Before the first publish: three pictures of the game to choose from, free; then the creator's choice. |
 | `change_picture`, `make_icon` | Another picture (from the creator's words, beside the one there is until they choose) or another icon. A game's first five are free, then each image costs B-Bucks. |
-| `request_icon_upload_url`, `set_icon` | An icon (512 x 512), a banner (1920 x 1080) or a poster (1600 x 1200) of the creator's own. |
+| `request_icon_upload_url`, `set_icon` | Only for a picture the creator gives you: an icon (512 x 512), a banner (1920 x 1080) or a poster (1600 x 1200). Without one the platform draws them; an upload is never replaced. |
 | `publish_unlisted` | Publish a passed build at `https://<slug>.beyondplay.xyz`, absent from the feed. |
 | `reset_leaderboard` | Wipe a published game's scores, every board or one, for a fresh start after a balance change. Cannot be undone. |
 | `search_assets` | Search the asset library for ready, licensed parts: sprites, tiles, UI pieces, sound effects, music loops, effects, 3D character kits, rigged characters and their moves. Search here before drawing, generating or leaving a game silent. |

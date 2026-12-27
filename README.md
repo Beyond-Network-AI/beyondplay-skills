@@ -30,7 +30,6 @@ npm run browser                                   # Playwright's Chromium for th
 npm run new-game -- my-game "My Game"             # games/my-game, a complete playable game
 npm run dev -- games/my-game                      # http://localhost:5173
 npm run ladder -- games/my-game                   # validator, build, render, seed, conformance, idle, keys, perf, typecheck
-npm run render-icon -- games/my-game              # assets/icon.png from assets/icon-source.html
 npm run pack -- games/my-game                     # out/my-game.tar.gz for the MCP
 ```
 
@@ -65,7 +64,7 @@ are plain `npm run` scripts in this repository.
 Then ask for a game. The agent scaffolds it, replaces the engine and the shell,
 teaches `smoke.driver.mjs` to play it, runs the ladder until it prints `LADDER-OK`,
 packs it, and takes it through the MCP: upload, hosted build and checks, listing text
-and icon, publish unlisted (playable by link), submit for review. A reviewer approves,
+and pictures, publish unlisted (playable by link), submit for review. A reviewer approves,
 and the game is listed.
 
 ## Any model as the agent
