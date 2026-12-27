@@ -15,7 +15,10 @@ disclosure).
   average saturation near 50 percent and luma contrast near 50 read as
   exciting; 20 to 30 percent saturation read as dull to the founder.
 - Typography: one display font, one body font. The template loads Averia
-  Libre (display) and Geist (body); add no further fonts.
+  Libre (display) and Geist (body); add no further fonts. They never hold
+  up the first frame, so they can arrive after it: text painted once into a
+  canvas or a texture has to be painted again on `document.fonts`'
+  `loadingdone` event, or it keeps the phone's own font.
 - Dark, punchy, neon-arcade reads best in the feed, but each game owns its
   look. Directions the founder has approved so far: neon arcade; comic-book
   (ink outlines baked into geometry, three-band flat colour, halftone dots,

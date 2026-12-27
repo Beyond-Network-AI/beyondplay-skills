@@ -2,6 +2,15 @@
 
 What changed in the kit, newest first.
 
+## 27 December 2026: the fonts no longer hold up the first frame
+
+- `template/index.html` (platform-owned) loads Google Fonts without blocking the page. As a plain stylesheet it held
+  back the first frame, and every script after it, until Google answered: over 12 seconds on a network that never
+  does. Now the game starts at its normal time and the text is in the phone's own font until Geist arrives.
+- A game made from an earlier template needs nothing at once: the hosted check puts the current `index.html` in place
+  of an older copy. For your own checkout, copy the file over and keep your `<title>`.
+- `references/style.md` says what this asks of a game that draws text into a canvas once.
+
 ## 23 December 2026: never a placeholder where the hero belongs
 
 - The template and the six starters no longer draw a capsule while the player's avatar loads. The hero's place stays

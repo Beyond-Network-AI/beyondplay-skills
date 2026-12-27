@@ -7,7 +7,9 @@
 <title>BeyondPlay</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Averia+Libre:wght@700&family=Geist:wght@100..900&display=swap" rel="stylesheet">
+<!-- The fonts never hold up the first frame: a sheet for print blocks nothing. Once it is here it is put to use, and the
+     text's font is asked for at once, so it is there with the first text. -->
+<link href="https://fonts.googleapis.com/css2?family=Averia+Libre:wght@700&family=Geist:wght@100..900&display=swap" rel="stylesheet" media="print" onload="this.media='all';document.fonts.load('1em Geist').catch(function(){})">
 <!-- Seed-fairness safety net (mirrors arcade lib/create/seed-bootstrap.ts SEED_BOOTSTRAP_JS,
      which the platform injects into every published game BEFORE the bundle): reads bp_seed /
      bp_match from the URL, overrides Math.random + crypto.getRandomValues with a seeded PRNG,
