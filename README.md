@@ -61,6 +61,11 @@ That installs the skill and registers the creator MCP (`/mcp`, then sign in). An
 other agent can read `skills/beyondplay-game/SKILL.md` directly; the skill's commands
 are plain `npm run` scripts in this repository.
 
+Installed it before? `claude plugin marketplace update beyondplay`, then
+`claude plugin update beyondplay-game@beyondplay`, takes the newest; or turn on
+auto-update for the marketplace in `/plugin`. The plugin has no version number on
+purpose: with one, an update changes nothing until the number does.
+
 Then ask for a game. The agent scaffolds it, replaces the engine and the shell,
 teaches `smoke.driver.mjs` to play it, runs the ladder until it prints `LADDER-OK`,
 packs it, and takes it through the MCP: upload, hosted build and checks, listing text

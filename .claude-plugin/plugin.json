@@ -1,6 +1,5 @@
 {
   "name": "beyondplay-game",
-  "version": "0.1.0",
   "description": "Build, check and submit a BeyondPlay mini-game: the platform contract, the starter game, the validator and the checks, and the creator MCP path.",
   "author": {
     "name": "BeyondPlay",
