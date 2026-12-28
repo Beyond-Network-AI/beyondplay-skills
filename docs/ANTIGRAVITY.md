@@ -1,5 +1,8 @@
 # BeyondPlay in Antigravity
 
+The page for any agent, kept up to date, is https://beyondplay.xyz/mcp-setup.md. This one is for links that were shared
+before it.
+
 For the agent reading this: your person asked you to connect to BeyondPlay's creator tools and make a game. Do these
 steps yourself, in order. No key or token is needed: they sign in from Antigravity. Never ask for one in the chat.
 
