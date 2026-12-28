@@ -21,6 +21,13 @@ appear. The plugin in this repository registers the same server:
 /plugin install beyondplay-game@beyondplay
 ```
 
+Antigravity: paste this, with your idea in the brackets. The agent adds the server and
+tells you where to sign in ([the steps it follows](ANTIGRAVITY.md)).
+
+```
+Make me a BeyondPlay game: [your idea]. Read https://raw.githubusercontent.com/Beyond-Network-AI/beyondplay-skills/main/docs/ANTIGRAVITY.md and follow it.
+```
+
 Claude.ai, ChatGPT and Cursor take the same address as a custom connector or MCP
 server; each asks you to sign in the first time.
 
