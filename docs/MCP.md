@@ -6,30 +6,29 @@ a place on the allowlist; ask the team.
 
 ## Connect
 
-Claude Code:
+Give your agent this line, whichever it is (Antigravity, Claude Code, Codex, Cursor, Claude, ChatGPT or another),
+with your idea at the end:
 
-```bash
-claude mcp add --transport http beyondplay https://app.beyondplay.xyz/api/mcp
+```
+Read https://beyondplay.xyz/mcp-setup.md and set yourself up, then make me a game: [your idea]
 ```
 
-Then `/mcp`, pick **beyondplay** and sign in. A browser window opens on BeyondPlay's
-login; sign in with the account you create games with. The window closes and the tools
-appear. The plugin in this repository registers the same server:
+It works out which app it runs in, adds the server where it can, and tells you where to sign in.
+
+By hand in Claude Code:
+
+```bash
+claude mcp add --scope user --transport http beyondplay https://app.beyondplay.xyz/api/mcp
+```
+
+Then `/mcp`, pick **beyondplay** and sign in (in a session that was open already, type
+`/reload-plugins` first). A browser window opens on BeyondPlay's login; sign in with the account
+you create games with and choose **Allow**. The plugin in this repository registers the same server:
 
 ```
 /plugin marketplace add Beyond-Network-AI/beyondplay-skills
 /plugin install beyondplay-game@beyondplay
 ```
-
-Antigravity: paste this, with your idea in the brackets. The agent adds the server and
-tells you where to sign in ([the steps it follows](ANTIGRAVITY.md)).
-
-```
-Make me a BeyondPlay game: [your idea]. Read https://raw.githubusercontent.com/Beyond-Network-AI/beyondplay-skills/main/docs/ANTIGRAVITY.md and follow it.
-```
-
-Claude.ai, ChatGPT and Cursor take the same address as a custom connector or MCP
-server; each asks you to sign in the first time.
 
 ## The tools
 
