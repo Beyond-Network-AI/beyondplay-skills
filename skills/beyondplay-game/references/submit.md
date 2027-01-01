@@ -21,7 +21,7 @@ npm run ladder                           LADDER-OK locally (see smoke-ladder.md)
   -> start_build, get_build              the hosted build and checks pass
   -> test_game, get_test_results         the platform plays it and shows you the screens
   -> set_metadata                        listing text
-  -> make_pictures, choose_picture       three pictures; the creator chooses (set_icon only for one they give you)
+  -> make_pictures, choose_picture       three pictures; the creator chooses
   -> publish_unlisted                    playable by link, absent from the feed and store
   -> get_project                         until publish.state is "published"
   -> a human plays it live               on a phone, by the link
@@ -51,8 +51,7 @@ the agent is acting as. If it is not yours, disconnect and sign in again.
 
 1. `npm run ladder -- games/<slug>` prints `LADDER-OK` on the current source.
 2. Pictures: nothing to make. The platform draws the icon and the picture from the game, free.
-   Only for a creator who brings their own: an icon (512 x 512) and a banner (1920 x 1080), as
-   files.
+   A creator who has their own adds it in the BeyondPlay app, not through you.
 3. `publish.config.json` complete: `slug`, `name`, `tagline`, `description`
    (with the fan disclaimer where required), up to four `tags`, `ageRating`,
    `visibility: "unlisted"`.
@@ -100,10 +99,10 @@ the agent is acting as. If it is not yours, disconnect and sign in again.
    `publish.config.json`.
 7. The pictures. `make_pictures` draws three of the game; `get_art` shows
    them (a minute or two). Show the creator all three and call
-   `choose_picture` with the one they like; the icon is drawn from it. Only
-   for a picture the creator gives you: `request_icon_upload_url` with kind
-   `icon` (or `banner`), PUT the file, then `set_icon` with the `uploadId`.
-   An upload is theirs from then on: the platform never replaces it.
+   `choose_picture` with the one they like; the icon is drawn from it.
+   You upload none: `request_icon_upload_url` and `set_icon` answer
+   `ART_UPLOAD_CLOSED`. A creator who has a picture of their own adds it
+   themselves in the BeyondPlay app: Create, the game, Edit details.
 8. `publish_unlisted` with the slug. Then `get_project` every 20 seconds
    until `publish.state` is `published` (allow up to six minutes). The game
    is played first: one that throws while it loads, or shows nothing, is not

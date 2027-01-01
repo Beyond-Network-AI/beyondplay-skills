@@ -288,10 +288,11 @@ failure.
 Do not make an icon or a banner. The platform draws both from the game being
 played, free, in the look every listing shares: `make_pictures` before the first
 publish, three for the creator to choose from, or the first publish by itself.
-Art you upload is taken as the creator's own, and the platform never replaces
-it, not on a republish either. Bring art only when the creator asks for that or
-gives you theirs (`references/submit.md`, step 7). A game that is out already
-with art you made: offer the creator `change_picture`, then `make_icon`.
+It takes none from you: `set_icon` answers `ART_UPLOAD_CLOSED`. Take any step
+that draws or uploads them out of your own scripts. A creator who has a picture
+of their own adds it themselves in the BeyondPlay app (Create, the game, Edit
+details). A game that is out already with art you made: offer the creator
+`change_picture`, then `make_icon`.
 
 Fill `publish.config.json`: `name`, `tagline`, `description`, `tags`,
 `ageRating`. Keep `visibility: "unlisted"`. List every asset and track in
@@ -426,7 +427,7 @@ Breaking any of these ships a broken game or a rejected one.
 - [ ] 3D characters and their moves come from the library (`src/beyondplay-characters.ts`, contract section 5c), loaded from the asset host; no model or clip of the library is copied into the game
 - [ ] A BeyondPlay avatar (a Beyonder in one of its colours, the ape, the platform bull or bear, each in one of its whole looks) or a holder's COBI bull with its wearables comes from `src/avatar-kit.ts` (contract section 5c), never assembled by hand; clothes go only on the body whose wardrobe holds them, and never on a Beyonder.
 - [ ] Every asset and track is owned, CC0 or commercially licensed, and named in `CREDITS.md`; audio unlocks on a gesture
-- [ ] No icon or banner of your making: the platform draws them, unless the creator brought their own
+- [ ] No icon or banner of your making, and no script that draws one: the platform draws them
 - [ ] `publish.config.json` complete; `visibility` is `unlisted`
 - [ ] `npm run pack` done; then the MCP path in `references/submit.md`
 

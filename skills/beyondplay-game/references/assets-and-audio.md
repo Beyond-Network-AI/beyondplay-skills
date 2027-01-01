@@ -135,13 +135,11 @@ Rules that apply to every generated asset:
 
 - The platform draws the icon and the banner from the game being played, free,
   at its first publish or before it with `make_pictures`. Do not make your own:
-  art you upload counts as the creator's and is never replaced
-  (`references/submit.md`, step 7).
-- Only for a creator who wants to bring their own: an icon is 512 x 512 and an
-  object, not a character or the game's title; a banner is 1920 x 1080, the
-  game's world and hero with no words on it (the listing writes the name beside
-  it). `npm run render-icon` and `npm run render-banner` turn an HTML canvas in
-  `assets/` into the files, and start a blank one when there is none.
+  the platform takes none from an agent (`references/submit.md`, step 7).
+- Only for a creator who has their own, which they add themselves in the
+  BeyondPlay app: an icon is 512 x 512 and an object, not a character or the
+  game's title; a banner is 1920 x 1080, the game's world and hero with no words
+  on it (the listing writes the name beside it).
 - The banner is the social preview (`og:image`, `twitter:image`) and the
   Telegram duel card.
 - Import sprites from `src/` so the bundler content-hashes them; fixed

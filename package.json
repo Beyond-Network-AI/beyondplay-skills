@@ -22,8 +22,6 @@
     "smoke:perf": "node scripts/smoke-perf.mjs",
     "conformance": "node scripts/conformance.mjs",
     "ladder": "node scripts/ladder.mjs",
-    "render-icon": "node scripts/render-icon.mjs",
-    "render-banner": "node scripts/render-banner.mjs",
     "pack": "node scripts/pack.mjs",
     "typecheck": "node scripts/typecheck.mjs",
     "sync-cobi-kit": "node scripts/sync-cobi-kit.mjs",
