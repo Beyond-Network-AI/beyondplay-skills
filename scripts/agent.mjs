@@ -119,7 +119,7 @@ const tools = {
     },
   },
   upload_file: {
-    description: 'PUT a file from the game folder or out/ to a signed URL the MCP handed out (request_upload_url, request_icon_upload_url), with the headers it gave. Returns the HTTP status.',
+    description: 'PUT a file from the game folder or out/ to a signed URL the MCP handed out (request_upload_url), with the headers it gave. Returns the HTTP status.',
     parameters: { type: 'object', properties: { url: { type: 'string' }, path: { type: 'string' }, headers: { type: 'object' } }, required: ['url', 'path'] },
     async run({ url, path, headers = {} }) {
       if (OFFLINE) throw new Error('this run is offline (--offline): nothing to upload to');

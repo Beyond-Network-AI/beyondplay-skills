@@ -48,7 +48,7 @@ you create games with and choose **Allow**. The plugin in this repository regist
 | `get_art` | The icon, the game's picture and its poster, what is wrong with them in words for the creator, and small copies to look at. |
 | `make_pictures`, `choose_picture` | Before the first publish: three pictures of the game to choose from, free; then the creator's choice. |
 | `change_picture`, `make_icon` | Another picture (from the creator's words, beside the one there is until they choose) or another icon. A game's first five are free, then each image costs B-Bucks. |
-| `request_icon_upload_url`, `set_icon` | Only for a picture the creator gives you: an icon (512 x 512), a banner (1920 x 1080) or a poster (1600 x 1200). Without one the platform draws them; an upload is never replaced. |
+| `request_icon_upload_url`, `set_icon` | Closed since 1 January 2027 (`ART_UPLOAD_CLOSED`): an agent does not upload a game's pictures. A creator who has one of their own adds it themselves in the BeyondPlay app: Create, the game, Edit details. |
 | `publish_unlisted` | Publish a passed build at `https://<slug>.beyondplay.xyz`, absent from the feed. |
 | `reset_leaderboard` | Wipe a published game's scores, every board or one, for a fresh start after a balance change. Cannot be undone. |
 | `search_assets` | Search the asset library for ready, licensed parts: sprites, tiles, UI pieces, sound effects, music loops, effects, 3D character kits, rigged characters and their moves. Search here before drawing, generating or leaving a game silent. |
